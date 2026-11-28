@@ -30,6 +30,8 @@ async function startPlanner() {
     });
   }
   $("planner-shell").hidden=false;
+  const accountLink = $("account-open") || $("logout");
+  if(accountLink){accountLink.setAttribute("aria-label","Account");accountLink.title="Account";accountLink.addEventListener("click",event=>{event.preventDefault();location.hash="account";});}
   const username = accountName?.(session) || "markarv";
   const defaultVisibility = () => ({id:"visibility", calendar:true, food:true, miniCalendar:true});
   let visibility = defaultVisibility(), preferenceBusy = false;
@@ -427,7 +429,7 @@ async function startPlanner() {
     const tabs = ["notes", ...(visibility.calendar?["calendar"]:[]), ...(visibility.food?["food"]:[])];
     const activeTab = route.view === "book" ? "notes" : route.view;
     $("today-shortcut").hidden = !visibility.calendar;
-    $("account-open")?.toggleAttribute("aria-current",route.view==="account");
+    if(accountLink){if(route.view==="account")accountLink.setAttribute("aria-current","page");else accountLink.removeAttribute("aria-current");}
     const nav = $("glass-nav");
     if(nav){nav.dataset.count=String(tabs.length);nav.style.setProperty("--glass-count",String(tabs.length));}
     for (const tab of ["notes", "calendar", "food"]) {
