@@ -30,7 +30,9 @@ async function startPlanner() {
     });
   }
   $("planner-shell").hidden=false;
-  $("logout").addEventListener("click",()=>{signOut();location.reload();});
+  const username = accountName?.(session) || "markarv";
+  const defaultVisibility = () => ({id:"visibility", calendar:true, food:true, miniCalendar:true});
+  let visibility = defaultVisibility(), preferenceBusy = false;
   const unfiled = { id: "", name: "Χωρίς τετράδιο", color: "sky", icon: "pages" };
   const presetOrder = new Map(presets.map((book, index) => [book.id, index]));
   const presetIcons = new Map(presets.map(book => [book.id, book.icon]));
@@ -68,10 +70,12 @@ async function startPlanner() {
     ];
     if (ticket !== reading) return;
     const loadedBooks = [], loadedNotes = [], loadedFoods = [], nextVersions = new Map();
+    let nextVisibility = defaultVisibility();
     for (const { key, value, version } of entries) {
       if (!value) continue;
       nextVersions.set(key, version);
-      if (key.startsWith("note:")) loadedNotes.push(value);
+      if (key === "pref:visibility") nextVisibility = {...defaultVisibility(),...value};
+      else if (key.startsWith("note:")) loadedNotes.push(value);
       else if (key.startsWith("food:")) loadedFoods.push(value);
       else if (key.startsWith("book:")) loadedBooks.push({ ...value, icon: presetIcons.get(value.id) || "pages" });
     }
@@ -80,6 +84,7 @@ async function startPlanner() {
       a.created - b.created || a.name.localeCompare(b.name, "el"));
     notes = loadedNotes.sort((a, b) => b.updated - a.updated || a.id.localeCompare(b.id));
     foods = loadedFoods.sort((a,b)=>a.created-b.created || a.id.localeCompare(b.id));
+    visibility = nextVisibility;
     versions = nextVersions;
   }
 
@@ -97,7 +102,9 @@ async function startPlanner() {
     const key = type + ":" + id;
     if (saved.value) versions.set(key, saved.version);
     else versions.delete(key);
-    if (type === "book") {
+    if (type === "pref") {
+      visibility = {...defaultVisibility(),...saved.value};
+    } else if (type === "book") {
       books = books.filter(b => b.id !== id);
       if (saved.value) books.push({...saved.value,icon:presetIcons.get(id)||"pages"});
       books.sort((a,b)=>(presetOrder.get(a.id)??4)-(presetOrder.get(b.id)??4)||a.created-b.created||a.name.localeCompare(b.name,"el"));
@@ -180,12 +187,15 @@ async function startPlanner() {
 
   function readRoute() {
     const hash = location.hash.slice(1);
+    if (hash === "account") return {view:"account"};
     if (hash === "calendar" || hash.startsWith("calendar/")) {
+      if (!visibility.calendar) return {view:"notes"};
       const date = hash.split("/")[1];
       if (validDay(date)) selectedDay = date;
       return { view: "calendar" };
     }
     if (hash === "food" || hash.startsWith("food/")) {
+      if (!visibility.food) return {view:"notes"};
       const date = hash.split("/")[1];
       foodDay = validDay(date) ? date : localKey(new Date());
       return { view: "food" };
@@ -270,7 +280,7 @@ async function startPlanner() {
       if (!dated.has(n.date)) dated.set(n.date, []);
       dated.get(n.date).push(n);
     }
-    const foodDates = new Set(foods.map(f=>f.date));
+    const foodDates = new Set(visibility.food ? foods.map(f=>f.date) : []);
     const days = [];
     for (let i = 0; i < cells; i++, day.setDate(day.getDate() + 1)) {
       const date = localKey(day);
@@ -292,7 +302,7 @@ async function startPlanner() {
     return `<section class="calendar-panel" aria-label="Μηνιαίο ημερολόγιο">
       <div class="calendar-top"><h2>${monthFmt.format(selected)}</h2><div class="month-buttons">${arrow(-1)}${arrow(1)}</div></div>
       <div class="weekdays" aria-hidden="true">${["Δε", "Τρ", "Τε", "Πε", "Πα", "Σα", "Κυ"].map(d => `<span>${d}</span>`).join("")}</div>
-      <div class="days">${days.join("")}</div>${!mini ? '<p class="food-legend"><i></i> Καταγραφή φαγητού</p>' : ""}</section>`;
+      <div class="days">${days.join("")}</div>${!mini && visibility.food ? '<p class="food-legend"><i></i> Καταγραφή φαγητού</p>' : ""}</section>`;
   }
 
   function foodList(day, compact = false) {
@@ -316,12 +326,12 @@ async function startPlanner() {
       <div class="food-layout"><div class="food-date-bar"><a class="icon-button" href="#food/${validDay(before)?before:foodDay}" aria-label="Προηγούμενη ημέρα">${icon("left")}</a>
         <label class="field"><span>${foodDay===today?"Σήμερα":dayFmt.format(parseDay(foodDay))}</span><input id="food-day" type="date" min="0001-01-01" max="9999-12-31" value="${foodDay}" aria-label="Ημερομηνία φαγητού"></label>
         <a class="icon-button" href="#food/${validDay(after)?after:foodDay}" aria-label="Επόμενη ημέρα">${icon("right")}</a></div>
-        <div class="food-links"><a class="text-action" href="#food/${today}">Σήμερα</a><a class="text-action" href="#calendar/${foodDay}">${icon("calendar")} Στο ημερολόγιο</a></div>
+        <div class="food-links"><a class="text-action" href="#food/${today}">Σήμερα</a>${visibility.calendar ? `<a class="text-action" href="#calendar/${foodDay}">${icon("calendar")} Στο ημερολόγιο</a>` : ""}</div>
         ${foodList(foodDay)}</div>`;
   }
 
   function openFoodEditor(day,id) {
-    if (!foodDialog || !foodForm) return;
+    if (!visibility.food || !foodDialog || !foodForm) return;
     const existing=id ? foods.find(f=>f.id===id) : null;
     if(id&&!existing)return;
     foodEditing=existing ? {id,version:versions.get("food:"+id),created:existing.created} : null;
@@ -365,7 +375,7 @@ async function startPlanner() {
   function animateNavigation(viewKey, tabIndex) {
     const nav = $("glass-nav") || document.querySelector(".main-nav");
     const previousTab = renderedTab;
-    if (nav) nav.dataset.tab = String(tabIndex);
+    if (nav) {nav.dataset.tab = String(tabIndex); nav.style.setProperty("--glass-index", String(Math.max(0,tabIndex))); nav.dataset.active = String(tabIndex >= 0); }
     if (renderedView !== viewKey) {
       pageMotion?.cancel();
       if (!reducedMotion() && typeof main.animate === "function") {
@@ -391,6 +401,22 @@ async function startPlanner() {
     renderedTab = tabIndex;
   }
 
+  function renderAccount() {
+    const toggle = (key,title,description,symbol,disabled=false) => `<label class="account-toggle-row${disabled ? " is-disabled" : ""}"><span class="account-row-icon">${icon(symbol)}</span><span class="account-row-copy"><strong>${title}</strong><small>${description}</small></span><input type="checkbox" class="account-switch" data-visibility="${key}" ${visibility[key]?"checked":""} ${disabled||preferenceBusy?"disabled":""} aria-label="${title}"></label>`;
+    return `<div class="page-head account-page-head"><h1>Account</h1><a class="back-link" href="#notes">${icon("back")} Επιστροφή</a></div>
+      <div class="account-layout">
+        <section class="account-profile"><div class="account-avatar">${html(username.charAt(0).toUpperCase())}</div><div><h2>${html(username)}</h2><p>Προσωπικός λογαριασμός</p></div></section>
+        <section class="account-panel"><div class="account-panel-heading"><h2>Εμφάνιση εφαρμογής</h2><p>Διάλεξε τι θέλεις να φαίνεται.</p></div>
+          ${toggle("calendar","Ημερολόγιο","Καρτέλα ημερολογίου","calendar")}
+          ${toggle("food","Τι τρώω","Καρτέλα και ενδείξεις φαγητού","food")}
+          ${toggle("miniCalendar","Μικρό ημερολόγιο","Στην αρχική των σημειώσεων","calendar",!visibility.calendar)}
+          <p class="account-hint">${icon("check")} Οι εγγραφές σου διατηρούνται όταν κρύβεις μια ενότητα. Οι ρυθμίσεις συγχρονίζονται στον λογαριασμό σου.</p>
+        </section>
+        <section class="account-panel account-stats"><div><strong>${books.length}</strong><small>Τετράδια</small></div><div><strong>${notes.length}</strong><small>Σημειώσεις</small></div>${visibility.food?`<div><strong>${foods.length}</strong><small>Γεύματα</small></div>`:""}</section>
+        <button type="button" class="account-logout" data-account-logout>${icon("logout")} Αποσύνδεση</button>
+      </div>`;
+  }
+
   function render() {
     route = readRoute();
     const today = localKey(new Date());
@@ -398,21 +424,30 @@ async function startPlanner() {
     $("today-shortcut").href = todayUrl;
     $("today-shortcut").lastElementChild.textContent = headerFmt.format(parseDay(today));
     $("today-shortcut").setAttribute("aria-label", "Σήμερα, " + shortFmt.format(parseDay(today)));
+    const tabs = ["notes", ...(visibility.calendar?["calendar"]:[]), ...(visibility.food?["food"]:[])];
+    const activeTab = route.view === "book" ? "notes" : route.view;
+    $("today-shortcut").hidden = !visibility.calendar;
+    $("account-open")?.toggleAttribute("aria-current",route.view==="account");
+    const nav = $("glass-nav");
+    if(nav){nav.dataset.count=String(tabs.length);nav.style.setProperty("--glass-count",String(tabs.length));}
     for (const tab of ["notes", "calendar", "food"]) {
       const active = tab === (route.view === "book" ? "notes" : route.view);
       const link = $("nav-" + tab);
       if (!link) continue;
+      link.hidden = !tabs.includes(tab);
       if (active) link.setAttribute("aria-current", "page");
       else link.removeAttribute("aria-current");
     }
     let page;
-    if (route.view === "calendar") {
+    if (route.view === "account") {
+      page = renderAccount();
+    } else if (route.view === "calendar") {
       const dated = notes.filter(n => n.date === selectedDay);
       page = `<div class="page-head"><h1>Ημερολόγιο</h1>${newNoteButton()}</div>
         <div class="calendar-layout">${calendarGrid(selectedDay)}
         <section><div class="section-head"><h2 class="selected-day-title">${dayFmt.format(parseDay(selectedDay))}</h2><a href="${todayUrl}" class="today-link">Σήμερα</a></div>
         ${noteList(dated, "Δεν έχεις σημειώσεις για αυτή τη μέρα.")}
-        ${foodList(selectedDay,true)}</section></div>`;
+        ${visibility.food ? foodList(selectedDay,true) : ""}</section></div>`;
     } else if (route.view === "food") {
       page = renderFood(today);
     } else if (route.view === "book") {
@@ -425,8 +460,8 @@ async function startPlanner() {
       page = `<div class="page-head"><h1>Σημειώσεις</h1>${newNoteButton()}</div>
         <section><div class="section-head"><h2>Τα τετράδιά μου</h2><button class="text-action" type="button" data-new-book>${icon("plus")}Τετράδιο</button></div>
         <div class="book-grid">${covers()}</div></section>
-        <div class="home-lower"><section><div class="section-head"><h2>Πρόσφατες σημειώσεις</h2></div>${noteList(notes, "Οι σημειώσεις σου θα εμφανίζονται εδώ.")}</section>
-        <aside class="mini-calendar"><div class="section-head"><h2>Ημερολόγιο</h2><a href="${todayUrl}" class="text-action" aria-label="Άνοιγμα ημερολογίου">${icon("arrow")}</a></div>${calendarGrid(today, true)}</aside></div>`;
+        <div class="home-lower${visibility.calendar&&visibility.miniCalendar?"":" no-mini-calendar"}"><section><div class="section-head"><h2>Πρόσφατες σημειώσεις</h2></div>${noteList(notes, "Οι σημειώσεις σου θα εμφανίζονται εδώ.")}</section>
+        ${visibility.calendar&&visibility.miniCalendar ? `<aside class="mini-calendar"><div class="section-head"><h2>Ημερολόγιο</h2><a href="${todayUrl}" class="text-action" aria-label="Άνοιγμα ημερολογίου">${icon("arrow")}</a></div>${calendarGrid(today, true)}</aside>` : ""}</div>`;
     }
     const markup = (storageMessage ? `<p class="storage-error" role="alert">${html(storageMessage)}</p>` : "") + page;
     // Avoid replacing controls or replaying effects when a poll has no visual changes.
@@ -434,9 +469,9 @@ async function startPlanner() {
       main.innerHTML = markup;
       renderedMarkup = markup;
     }
-    document.title = (route.view === "book" ? route.book.name : route.view === "calendar" ? "Ημερολόγιο" : route.view === "food" ? "Τι τρώω" : "Σημειώσεις") + " · Planner";
+    document.title = (route.view === "book" ? route.book.name : route.view === "calendar" ? "Ημερολόγιο" : route.view === "food" ? "Τι τρώω" : route.view === "account" ? "Account" : "Σημειώσεις") + " · Planner";
     const viewKey = route.view === "book" ? "book:"+route.book.id : route.view;
-    animateNavigation(viewKey, route.view === "calendar" ? 1 : route.view === "food" ? 2 : 0);
+    animateNavigation(viewKey, tabs.indexOf(activeTab));
   }
 
   function formError(id, message = "") {
@@ -571,7 +606,8 @@ async function startPlanner() {
   main.addEventListener("click", event => {
     const button = event.target.closest("button");
     if (!button) return;
-    if (button.dataset.foodAdd) openFoodEditor(button.dataset.foodAdd);
+    if (button.hasAttribute("data-account-logout")) { signOut(); location.reload(); }
+    else if (button.dataset.foodAdd) openFoodEditor(button.dataset.foodAdd);
     else if (button.dataset.foodEdit) openFoodEditor("",button.dataset.foodEdit);
     else if (button.hasAttribute("data-new-note")) openEditor();
     else if (button.dataset.edit) openEditor(button.dataset.edit);
@@ -583,6 +619,16 @@ async function startPlanner() {
 
   main.addEventListener("change", async event => {
     const box = event.target;
+    if (box.matches("[data-visibility]")) {
+      const key=box.dataset.visibility;
+      if(preferenceBusy||!["calendar","food","miniCalendar"].includes(key))return;
+      const next={...visibility,[key]:box.checked};
+      preferenceBusy=true; render();
+      try { await write("pref","visibility",next,versions.get("pref:visibility")??null); say("Η εμφάνιση ενημερώθηκε."); }
+      catch(error) { say(error.message); await loadData(); }
+      finally {preferenceBusy=false;renderedMarkup="";render(); main.querySelector(`[data-visibility="${key}"]`)?.focus({preventScroll:true});}
+      return;
+    }
     if (box.id==="food-day") { if(validDay(box.value))location.hash="food/"+box.value; return; }
     if (!box.matches("[data-check]")) return;
     const n = notes.find(note => note.id === box.dataset.check);
