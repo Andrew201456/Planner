@@ -160,3 +160,30 @@ test("admin creates isolated users, protects markarv and deletes only confirmed 
  assert.equal(await env.DB.prepare("SELECT COUNT(*) AS n FROM planner_records WHERE planner_id=?").bind("account:marmich").first("n"),0);
  assert.equal((await call(original.token,"session")).status,200);
 });
+
+test("visibility preferences sync per account and remain invisible to older clients",async()=>{
+ const env={...database(),PASSWORD:"test-original",PLANNER_ADMIN_PASSWORD:"test-admin"};
+ const call=(token,path,method="GET",data)=>worker.fetch(new Request("https://planner.test/api/"+path,{
+ method,headers:{"CF-Connecting-IP":"192.0.2.1",...(token?{Authorization:"Bearer "+token}:{})},body:data?JSON.stringify(data):undefined}),env);
+ const login=async(username,password)=>(await (await call(null,"login","POST",{username,password,accountVersion:3})).json()).token;
+ const first=await login("markarv",env.PASSWORD), second=await login("markarv",env.PASSWORD);
+ const book={key:"book:shopping",version:"0000000000000001-00000000-0000-4000-8000-000000000000",value:presets[0]};
+ const food={key:"food:meal-1",version:book.version,value:{id:"meal-1",name:"Test meal",date:"2026-11-28",calories:100,created:1,updated:1}};
+ const pref={key:"pref:visibility",version:book.version,value:{id:"visibility",calendar:true,food:false,miniCalendar:true}};
+ for(const record of [book,food,pref])assert.equal((await call(first,"planner","PUT",record)).status,200);
+ assert.deepEqual((await (await call(second,"planner?types=all&prefs=1")).json()).records,[book,food,pref]);
+ assert.deepEqual((await (await call(second,"planner?types=all")).json()).records,[book,food]);
+ assert.deepEqual((await (await call(second,"planner")).json()).records,[book]);
+ assert.equal((await call(second,"planner","PUT",{...pref,value:{...pref.value,food:"false"}})).status,400);
+ assert.equal((await call(second,"planner","PUT",{...pref,key:"pref:other",value:{...pref.value,id:"other"}})).status,400);
+ assert.equal((await call(null,"admin","POST",{action:"create",username:"testuser",password:"test-password",adminPassword:env.PLANNER_ADMIN_PASSWORD})).status,201);
+ const other=await login("testuser","test-password");
+ assert.deepEqual((await (await call(other,"planner?types=all&prefs=1")).json()).records,[]);
+ const otherPref={...pref,value:{...pref.value,calendar:false,food:true}};
+ assert.equal((await call(other,"planner","PUT",otherPref)).status,200);
+ assert.deepEqual((await (await call(first,"planner?types=all&prefs=1")).json()).records,[book,food,pref]);
+ const visible={...pref,version:"0000000000000002-00000000-0000-4000-8000-000000000000",base:pref.version,value:{...pref.value,food:true}};
+ assert.equal((await call(first,"planner","PUT",visible)).status,200);
+ const rows=(await (await call(second,"planner?types=all&prefs=1")).json()).records;
+ assert.deepEqual(rows,[book,food,{key:visible.key,version:visible.version,value:visible.value}]);
+});
