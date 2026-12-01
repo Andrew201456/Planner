@@ -373,7 +373,7 @@ export async function openPlanner(token) {
       document.addEventListener("visibilitychange", () => {
         if (!document.hidden) otherTab();
       });
-      window.setInterval(() => { if (navigator.onLine && !document.hidden && !running && !timer) kick(); }, 10000);
+      window.setInterval(() => { if (navigator.onLine && !document.hidden && !running && !timer) kick(); }, 120000);
       kick();
     }
   };
