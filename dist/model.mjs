@@ -14,6 +14,17 @@ export const validKey = key => typeof key === "string" && (key === "pref:visibil
 export const validVersion = version => typeof version === "string" &&
   /^\d{16}-[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/.test(version);
 
+// Optional, small JPEG thumbnail; old food records without a photo remain valid.
+export const FOOD_PHOTO_MAX_BYTES = 8192;
+export function validFoodPhoto(value) {
+  if (value === undefined || value === null) return true;
+  if (typeof value !== "string" || value.length > 23 + Math.ceil(FOOD_PHOTO_MAX_BYTES / 3) * 4 || !value.startsWith("data:image/jpeg;base64,/9j/")) return false;
+  const encoded = value.slice(23);
+  if (!/^[A-Za-z0-9+/]+={0,2}$/.test(encoded) || encoded.length % 4 !== 0) return false;
+  const bytes = encoded.length * 3 / 4 - (encoded.endsWith("==") ? 2 : encoded.endsWith("=") ? 1 : 0);
+  return bytes >= 4 && bytes <= FOOD_PHOTO_MAX_BYTES;
+}
+
 export function validRecord(key, value) {
   if (!validKey(key)) return false;
   if (value === null) return true;
@@ -27,7 +38,7 @@ export function validRecord(key, value) {
     /^\d{4}-\d\d-\d\d$/.test(value.date) && !value.date.startsWith("0000") &&
     Number.isFinite(Date.parse(value.date)) && new Date(value.date).toISOString().slice(0,10) === value.date &&
     (value.calories === null || Number.isSafeInteger(value.calories) && value.calories >= 0 && value.calories <= 100000) &&
-    Number.isSafeInteger(value.created) && Number.isSafeInteger(value.updated);
+    Number.isSafeInteger(value.created) && Number.isSafeInteger(value.updated) && validFoodPhoto(value.photo);
   const { title, text, kind, items, date, bookId, updated } = value;
   if (typeof title !== "string" || title.length > 160 || typeof text !== "string" || text.length > 20000 ||
       !["text", "list"].includes(kind) || !Array.isArray(items) || items.length > 10000 ||
