@@ -123,6 +123,20 @@
         <label class="field">Τι έφαγες; <input id="food-name" maxlength="300" required placeholder="π.χ. Τοστ με τυρί"></label>
         <label class="field">Θερμίδες (προαιρετικά) <input id="food-calories" type="number" min="0" max="100000" step="1" inputmode="numeric" placeholder="kcal"></label>
         <label class="field">Ημερομηνία <input id="food-date" type="date" min="0001-01-01" max="9999-12-31" required></label>
+        <div class="food-photo-field">
+          <span class="food-photo-label">Φωτογραφία <small>Προαιρετικά</small></span>
+          <div class="food-photo-preview" id="food-photo-preview" hidden>
+            <img id="food-photo-image" alt="Προεπισκόπηση φαγητού">
+            <div><small id="food-photo-size"></small><button type="button" class="text-action food-photo-remove" id="food-photo-remove">Αφαίρεση φωτογραφίας</button></div>
+          </div>
+          <div class="food-photo-actions">
+            <button type="button" id="food-camera-button" class="food-photo-button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M4 6h4l2-3h4l2 3h4a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2z"/><circle cx="12" cy="13" r="4"/></svg> Κάμερα</button>
+            <button type="button" id="food-gallery-button" class="food-photo-button">Επιλογή φωτογραφίας</button>
+          </div>
+          <input type="file" id="food-camera" accept="image/*" capture="environment" hidden>
+          <input type="file" id="food-gallery" accept="image/*" hidden>
+          <small id="food-photo-status" role="status" aria-live="polite"></small>
+        </div>
         <p class="form-error" id="food-error" role="alert" hidden></p>
       </div>
       <div class="sheet-actions"><button type="button" class="delete-button" id="delete-food" hidden><svg aria-hidden="true"><use href="./icons.svg#trash"/></svg>Διαγραφή</button><button type="submit" class="primary">Αποθήκευση</button></div>
