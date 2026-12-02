@@ -726,3 +726,19 @@ main{padding-top:clamp(22px,4vw,42px)}
 }
 @media(max-width:350px){.account-toggle-row{gap:8px}.account-row-icon{width:33px;height:33px}.account-row-copy small{font-size:.71rem}}
 @media(prefers-reduced-motion:reduce){.account-switch,.account-switch::after,.book-cover,.main-nav.glass-nav::before{transition:none!important}}
+
+/* Compact meal photos: tiny JPEGs, no full-resolution uploads. */
+.food-photo-field{display:grid;gap:8px;min-width:0;margin:3px 0}
+.food-photo-label{font-weight:650;font-size:.9rem;display:flex;align-items:center;gap:8px}
+.food-photo-label small,.food-photo-field>small,.food-photo-preview small{color:var(--muted);font-size:.76rem;font-weight:400}
+.food-photo-field>small:empty{display:none}
+.food-photo-actions{display:flex;gap:7px;flex-wrap:wrap}
+.food-photo-button{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:42px;padding:8px 12px;border:1px solid var(--input-border);border-radius:12px;background:var(--surface-subtle);color:inherit;font:inherit;font-size:.85rem;cursor:pointer}
+.food-photo-button svg{width:20px;height:20px;flex:none}
+.food-photo-preview{display:flex;align-items:center;gap:12px;padding:9px;border:1px solid var(--rule);border-radius:14px;background:var(--surface-subtle)}
+.food-photo-preview[hidden]{display:none}
+.food-photo-preview img{width:88px;height:88px;object-fit:contain;flex:none;border-radius:10px;background:var(--surface)}
+.food-photo-preview>div{display:grid;gap:7px;min-width:0}
+.food-photo-remove{font-size:.77rem;text-align:left;overflow-wrap:anywhere}
+.food-list .food-thumb{width:68px;height:68px;flex:none;object-fit:cover;border-radius:11px;background:var(--surface-subtle);border:1px solid var(--rule)}
+@media(max-width:350px){.food-list .food-thumb{width:54px;height:54px}.food-photo-button{padding-inline:9px}}
