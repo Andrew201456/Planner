@@ -7,7 +7,7 @@ async function startPlanner() {
   const bookDialog = $("book-dialog");
   const noteForm = $("note-form");
   const bookForm = $("book-form");
-  const [{ colors, presets }, { openPlanner, legacyEntries, signIn, restoreSession, signOut, accountName }] = await Promise.all([
+  const [{ colors, presets, validFoodPhoto, FOOD_PHOTO_MAX_BYTES }, { openPlanner, legacyEntries, signIn, restoreSession, signOut, accountName }] = await Promise.all([
     import("./model.mjs"), import("./store.mjs")
   ]);
   let session;
@@ -56,6 +56,7 @@ async function startPlanner() {
   let notes = [], foods = [];
   let foodDay = localKey(new Date()), foodEditing = null;
   const foodDialog = $("food-dialog"), foodForm = $("food-form");
+  let foodPhoto = null, foodPhotoBusy = false, foodPhotoTicket = 0;
   let versions = new Map();
   let store, reading = 0, statusTimer;
   let storageMessage = "";
@@ -315,7 +316,7 @@ async function startPlanner() {
     return `<section class="food-panel">
       <div class="section-head"><h2>${icon("food")} Τι τρώω</h2><button class="text-action" type="button" data-food-add="${day}">${icon("plus")} Προσθήκη</button></div>
       <div class="food-total"><div class="food-total-label"><span class="food-total-icon">${icon("food")}</span><span>Καταγεγραμμένες θερμίδες <small>${list.length} καταχωρήσεις${known.length<list.length ? " · "+(list.length-known.length)+" χωρίς θερμίδες" : ""}</small></span></div><strong>${summary}</strong></div>
-      ${list.length ? '<ul class="food-list">'+list.map(f=>`<li><span class="food-bullet"></span><div><strong>${html(f.name)}</strong><small>${f.calories===null ? "Χωρίς θερμίδες" : f.calories.toLocaleString("el-GR")+" kcal"}</small></div><button type="button" class="icon-button" data-food-edit="${f.id}" aria-label="Επεξεργασία: ${html(f.name)}">${icon("pencil")}</button></li>`).join("")+'</ul>' : '<p class="food-empty">Δεν έχεις καταχωρήσει φαγητό για αυτή τη μέρα.</p>'}
+      ${list.length ? '<ul class="food-list">'+list.map(f=>`<li>${f.photo && validFoodPhoto(f.photo) ? `<img class="food-thumb" src="${html(f.photo)}" alt="Φωτογραφία: ${html(f.name)}" loading="lazy" decoding="async">` : '<span class="food-bullet"></span>'}<div><strong>${html(f.name)}</strong><small>${f.calories===null ? "Χωρίς θερμίδες" : f.calories.toLocaleString("el-GR")+" kcal"}</small></div><button type="button" class="icon-button" data-food-edit="${f.id}" aria-label="Επεξεργασία: ${html(f.name)}">${icon("pencil")}</button></li>`).join("")+'</ul>' : '<p class="food-empty">Δεν έχεις καταχωρήσει φαγητό για αυτή τη μέρα.</p>'}
       ${compact ? `<a class="text-action" href="#food/${day}">Άνοιγμα ημερολογίου φαγητού ${icon("arrow")}</a>` : ""}
     </section>`;
   }
@@ -332,12 +333,69 @@ async function startPlanner() {
         ${foodList(foodDay)}</div>`;
   }
 
+  function photoBytes(value) {
+    if (!value) return 0;
+    const encoded=value.slice(23);
+    return encoded.length*3/4-(encoded.endsWith("==")?2:encoded.endsWith("=")?1:0);
+  }
+  function showFoodPhoto() {
+    const present=!!foodPhoto;
+    $("food-photo-preview").hidden=!present;
+    if(present){$("food-photo-image").src=foodPhoto;$("food-photo-size").textContent=(photoBytes(foodPhoto)/1024).toFixed(1)+" KB";}
+    else{$("food-photo-image").removeAttribute("src");$("food-photo-size").textContent="";}
+  }
+  function foodPhotoLoading(busy) {
+    foodPhotoBusy=busy;
+    for(const id of ["food-camera-button","food-gallery-button","food-photo-remove"])$(id).disabled=busy;
+    if(!foodForm.dataset.saving)foodForm.querySelector('button[type="submit"]').disabled=busy;
+  }
+  async function compressFoodPhoto(file) {
+    if(!file || file.size>30*1024*1024)throw new Error("Διάλεξε φωτογραφία έως 30 MB.");
+    const url=URL.createObjectURL(file),img=new Image();
+    try {
+      await new Promise((resolve,reject)=>{img.onload=resolve;img.onerror=()=>reject(new Error("Δεν διαβάζεται η φωτογραφία. Δοκίμασε JPG ή PNG."));img.src=url;});
+      if(!img.naturalWidth||!img.naturalHeight)throw new Error("Μη έγκυρη φωτογραφία.");
+      const canvas=document.createElement("canvas"),ctx=canvas.getContext("2d",{alpha:false});
+      if(!ctx)throw new Error("Δεν υποστηρίζεται η συμπίεση φωτογραφίας.");
+      for(const size of [240,200,160,120,96,64]){
+        const scale=Math.min(1,size/Math.max(img.naturalWidth,img.naturalHeight));
+        canvas.width=Math.max(1,Math.round(img.naturalWidth*scale));
+        canvas.height=Math.max(1,Math.round(img.naturalHeight*scale));
+        ctx.fillStyle="#fff";ctx.fillRect(0,0,canvas.width,canvas.height);ctx.drawImage(img,0,0,canvas.width,canvas.height);
+        for(const quality of [.28,.19,.12,.08]){
+          const encoded=canvas.toDataURL("image/jpeg",quality);
+          if(validFoodPhoto(encoded)&&photoBytes(encoded)<=FOOD_PHOTO_MAX_BYTES)return encoded;
+        }
+      }
+      throw new Error("Δεν ήταν δυνατή η συμπίεση της φωτογραφίας.");
+    }finally{URL.revokeObjectURL(url);}
+  }
+  async function selectFoodPhoto(event) {
+    const input=event.currentTarget,file=input.files?.[0];input.value="";
+    if(!file||foodForm.dataset.saving||!foodDialog.open)return;
+    const ticket=++foodPhotoTicket;
+    foodPhotoLoading(true);$("food-photo-status").textContent="Συμπίεση φωτογραφίας…";
+    try{
+      const photo=await compressFoodPhoto(file);
+      if(ticket!==foodPhotoTicket||!foodDialog.open)return;
+      foodPhoto=photo;showFoodPhoto();$("food-photo-status").textContent="";
+    }catch(error){if(ticket===foodPhotoTicket&&foodDialog.open)$("food-photo-status").textContent=error.message||"Η φωτογραφία δεν φορτώθηκε.";}
+    finally{if(ticket===foodPhotoTicket)foodPhotoLoading(false);}
+  }
+  $("food-camera-button").onclick=()=>{if(!foodPhotoBusy&&!foodForm.dataset.saving)$("food-camera").click();};
+  $("food-gallery-button").onclick=()=>{if(!foodPhotoBusy&&!foodForm.dataset.saving)$("food-gallery").click();};
+  $("food-camera").addEventListener("change",selectFoodPhoto);
+  $("food-gallery").addEventListener("change",selectFoodPhoto);
+  $("food-photo-remove").onclick=()=>{if(foodForm.dataset.saving)return;foodPhotoTicket++;foodPhoto=null;foodPhotoLoading(false);showFoodPhoto();$("food-photo-status").textContent="";};
+  foodDialog.addEventListener("close",()=>{if(foodDialog.open)return;foodPhotoTicket++;foodPhotoLoading(false);foodPhoto=null;showFoodPhoto();});
+
   function openFoodEditor(day,id) {
     if (!visibility.food || !foodDialog || !foodForm) return;
     const existing=id ? foods.find(f=>f.id===id) : null;
     if(id&&!existing)return;
     foodEditing=existing ? {id,version:versions.get("food:"+id),created:existing.created} : null;
     foodForm.reset();
+    foodPhotoTicket++;foodPhoto=existing?.photo&&validFoodPhoto(existing.photo)?existing.photo:null;foodPhotoLoading(false);showFoodPhoto();$("food-photo-status").textContent="";
     $("food-heading").textContent=existing?"Επεξεργασία φαγητού":"Νέα καταχώρηση φαγητού";
     $("food-name").value=existing?.name??"";
     $("food-calories").value=existing?.calories??"";
@@ -347,7 +405,7 @@ async function startPlanner() {
   }
   foodForm?.addEventListener("submit",async event=>{
     event.preventDefault();
-    if(foodForm.dataset.saving)return;
+    if(foodForm.dataset.saving||foodPhotoBusy)return;
     const name=$("food-name").value.trim(),day=$("food-date").value,raw=$("food-calories").value;
     const calories=raw===""?null:Number(raw);
     if(!name||!validDay(day)||calories!==null&&(!Number.isSafeInteger(calories)||calories<0||calories>100000)){
@@ -356,7 +414,7 @@ async function startPlanner() {
     formError("food-error"); saving(foodForm,true);
     try{
       const id=foodEditing?.id??makeId(),now=Date.now();
-      await write("food",id,{id,name,date:day,calories,created:foodEditing?.created??now,updated:now},foodEditing?.version??null);
+      await write("food",id,{id,name,date:day,calories,created:foodEditing?.created??now,updated:now,...(foodPhoto?{photo:foodPhoto}:{})},foodEditing?.version??null);
       foodDialog.close();
       location.hash=(route.view==="calendar"?"calendar/":"food/")+day;
       render();say("Το φαγητό αποθηκεύτηκε στη συσκευή ✓");
@@ -364,7 +422,7 @@ async function startPlanner() {
     finally{saving(foodForm,false);}
   });
   $("delete-food")?.addEventListener("click",async()=>{
-    if(!foodEditing||foodForm.dataset.saving||!window.confirm("Να διαγραφεί αυτή η καταχώρηση φαγητού;"))return;
+    if(!foodEditing||foodForm.dataset.saving||foodPhotoBusy||!window.confirm("Να διαγραφεί αυτή η καταχώρηση φαγητού;"))return;
     formError("food-error"); saving(foodForm,true);
     try{await write("food",foodEditing.id,null,foodEditing.version);foodDialog.close();render();say("Η καταχώρηση διαγράφηκε.");}
     catch(error){formError("food-error",error.message);}
