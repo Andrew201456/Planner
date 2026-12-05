@@ -10,7 +10,7 @@ export const presets = [
   { id: "ideas", name: "Ιδέες", color: "apricot", icon: "ideas", created: 0 }
 ];
 
-export const validKey = key => typeof key === "string" && (key === "pref:visibility" || /^(book|note|food):[A-Za-z0-9-]{1,70}$/.test(key));
+export const validKey = key => typeof key === "string" && (key === "pref:visibility" || /^(book|note|food):[A-Za-z0-9-]{1,70}$/.test(key) || /^weight:\d{4}-\d{2}-\d{2}$/.test(key));
 export const validVersion = version => typeof version === "string" &&
   /^\d{16}-[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/.test(version);
 
@@ -25,12 +25,18 @@ export function validFoodPhoto(value) {
   return bytes >= 4 && bytes <= FOOD_PHOTO_MAX_BYTES;
 }
 
+export function validWeight(value) {
+  return typeof value === "number" && Number.isFinite(value) && value >= 1 && value <= 700 && Math.abs(value * 10 - Math.round(value * 10)) < 1e-7;
+}
 export function validRecord(key, value) {
   if (!validKey(key)) return false;
   if (value === null) return true;
   const [type, id] = key.split(":");
   if (!value || value.id !== id) return false;
   if (type === "pref") return key === "pref:visibility" && Object.keys(value).length === 4 && ["calendar","food","miniCalendar"].every(k => typeof value[k] === "boolean");
+  if (type === "weight") return Object.keys(value).length === 4 && value.date === id &&
+    !id.startsWith("0000") && Number.isFinite(Date.parse(id)) && new Date(id).toISOString().slice(0,10) === id &&
+    validWeight(value.kg) && Number.isSafeInteger(value.updated);
   if (type === "book") return typeof value.name === "string" && value.name.trim().length > 0 &&
     value.name.length <= 45 && Object.hasOwn(colors, value.color) && Number.isSafeInteger(value.created);
   if (type === "food") return typeof value.name === "string" && value.name.trim().length > 0 &&
