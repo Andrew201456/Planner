@@ -142,6 +142,17 @@
       <div class="sheet-actions"><button type="button" class="delete-button" id="delete-food" hidden><svg aria-hidden="true"><use href="./icons.svg#trash"/></svg>Διαγραφή</button><button type="submit" class="primary">Αποθήκευση</button></div>
     </form>
   </dialog>
+  <dialog id="weight-dialog" aria-labelledby="weight-heading">
+    <form id="weight-form">
+      <div class="sheet-head"><h2 id="weight-heading">Καταγραφή βάρους</h2><button class="icon-button" type="button" data-close aria-label="Κλείσιμο"><svg aria-hidden="true"><use href="./icons.svg#close"/></svg></button></div>
+      <div class="sheet-body">
+        <p id="weight-date-label" class="weight-date-label"></p>
+        <label class="field">Βάρος (kg)<input id="weight-kg" type="text" inputmode="decimal" maxlength="7" placeholder="π.χ. 72,5" autocomplete="off" required></label>
+        <p class="form-error" id="weight-error" role="alert" hidden></p>
+      </div>
+      <div class="sheet-actions"><button type="button" class="delete-button" id="delete-weight" hidden>Διαγραφή</button><button type="submit" class="primary">Αποθήκευση</button></div>
+    </form>
+  </dialog>
   <dialog id="book-dialog" aria-labelledby="book-heading">
     <form id="book-form">
       <div class="sheet-head">
