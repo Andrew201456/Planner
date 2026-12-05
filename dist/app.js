@@ -7,7 +7,7 @@ async function startPlanner() {
   const bookDialog = $("book-dialog");
   const noteForm = $("note-form");
   const bookForm = $("book-form");
-  const [{ colors, presets, validFoodPhoto, FOOD_PHOTO_MAX_BYTES }, { openPlanner, legacyEntries, signIn, restoreSession, signOut, accountName }] = await Promise.all([
+  const [{ colors, presets, validFoodPhoto, FOOD_PHOTO_MAX_BYTES, validWeight }, { openPlanner, legacyEntries, signIn, restoreSession, signOut, accountName }] = await Promise.all([
     import("./model.mjs"), import("./store.mjs")
   ]);
   let session;
@@ -53,7 +53,9 @@ async function startPlanner() {
   const validDay = iso => typeof iso === "string" && /^\d{4}-\d\d-\d\d$/.test(iso) && !iso.startsWith("0000") && localKey(parseDay(iso)) === iso;
 
   let books = [...presets];
-  let notes = [], foods = [];
+  let notes = [], foods = [], weights = [];
+  let weightEditing=null, weightStatsOpen=false, weightRange="all";
+  const weightDialog=$("weight-dialog"),weightForm=$("weight-form");
   let foodDay = localKey(new Date()), foodEditing = null;
   const foodDialog = $("food-dialog"), foodForm = $("food-form");
   let foodPhoto = null, foodPhotoBusy = false, foodPhotoTicket = 0;
@@ -72,14 +74,17 @@ async function startPlanner() {
       ...presets.map(value => ({ key: "book:" + value.id, value })), ...(accountName?.(session)==="markarv"?legacyEntries():[])
     ];
     if (ticket !== reading) return;
-    const loadedBooks = [], loadedNotes = [], loadedFoods = [], nextVersions = new Map();
+    const loadedBooks = [], loadedNotes = [], loadedFoods = [], loadedWeights = [], nextVersions = new Map();
     let nextVisibility = defaultVisibility();
     for (const { key, value, version } of entries) {
+      // Retain weight tombstone versions so a deleted day can be entered again.
+      if (key.startsWith("weight:")) nextVersions.set(key,version);
       if (!value) continue;
       nextVersions.set(key, version);
       if (key === "pref:visibility") nextVisibility = {...defaultVisibility(),...value};
       else if (key.startsWith("note:")) loadedNotes.push(value);
       else if (key.startsWith("food:")) loadedFoods.push(value);
+      else if (key.startsWith("weight:")) loadedWeights.push(value);
       else if (key.startsWith("book:")) loadedBooks.push({ ...value, icon: presetIcons.get(value.id) || "pages" });
     }
     books = loadedBooks.sort((a, b) =>
@@ -87,6 +92,7 @@ async function startPlanner() {
       a.created - b.created || a.name.localeCompare(b.name, "el"));
     notes = loadedNotes.sort((a, b) => b.updated - a.updated || a.id.localeCompare(b.id));
     foods = loadedFoods.sort((a,b)=>a.created-b.created || a.id.localeCompare(b.id));
+    weights = loadedWeights.sort((a,b)=>a.date.localeCompare(b.date));
     visibility = nextVisibility;
     versions = nextVersions;
   }
@@ -103,7 +109,7 @@ async function startPlanner() {
     // Invalidate any older reload snapshot and reconcile again in the background.
     ++reading;
     const key = type + ":" + id;
-    if (saved.value) versions.set(key, saved.version);
+    if (saved.value || type === "weight") versions.set(key, saved.version);
     else versions.delete(key);
     if (type === "pref") {
       visibility = {...defaultVisibility(),...saved.value};
@@ -111,6 +117,10 @@ async function startPlanner() {
       books = books.filter(b => b.id !== id);
       if (saved.value) books.push({...saved.value,icon:presetIcons.get(id)||"pages"});
       books.sort((a,b)=>(presetOrder.get(a.id)??4)-(presetOrder.get(b.id)??4)||a.created-b.created||a.name.localeCompare(b.name,"el"));
+    } else if (type === "weight") {
+      weights=weights.filter(x=>x.id!==id);
+      if(saved.value)weights.push(saved.value);
+      weights.sort((a,b)=>a.date.localeCompare(b.date));
     } else if (type === "food") {
       foods = foods.filter(f=>f.id!==id);
       if(saved.value)foods.push(saved.value);
@@ -330,7 +340,77 @@ async function startPlanner() {
         <label class="field"><span>${foodDay===today?"Σήμερα":dayFmt.format(parseDay(foodDay))}</span><input id="food-day" type="date" min="0001-01-01" max="9999-12-31" value="${foodDay}" aria-label="Ημερομηνία φαγητού"></label>
         <a class="icon-button" href="#food/${validDay(after)?after:foodDay}" aria-label="Επόμενη ημέρα">${icon("right")}</a></div>
         <div class="food-links"><a class="text-action" href="#food/${today}">Σήμερα</a>${visibility.calendar ? `<a class="text-action" href="#calendar/${foodDay}">${icon("calendar")} Στο ημερολόγιο</a>` : ""}</div>
-        ${foodList(foodDay)}</div>`;
+        ${weightCard(foodDay)}${foodList(foodDay)}</div>`;
+  }
+
+
+  const kgFmt=new Intl.NumberFormat("el-GR",{minimumFractionDigits:0,maximumFractionDigits:1});
+  function weightCard(day){
+    const value=weights.find(w=>w.date===day);
+    return `<section class="weight-day-card"><div class="weight-card-copy"><span>Βάρος ημέρας</span><strong>${value?kgFmt.format(value.kg)+' <small>kg</small>':'— <small>kg</small>'}</strong></div><button type="button" class="weight-edit-button" data-weight-edit="${day}">${value?'Επεξεργασία':'+ Καταγραφή'}</button></section>`;
+  }
+  function openWeightEditor(day){
+    if(!validDay(day))return;
+    const value=weights.find(w=>w.date===day);
+    weightEditing={day,version:versions.get("weight:"+day)??null,existing:!!value};
+    weightForm.reset();
+    $("weight-date-label").textContent=shortFmt.format(parseDay(day));
+    $("weight-kg").value=value?kgFmt.format(value.kg):"";
+    $("delete-weight").hidden=!value;
+    formError("weight-error");weightDialog.showModal();
+  }
+  function parseWeightInput(raw){
+    const str=raw.trim().replace(",",".");
+    if(!/^\d{1,3}(?:\.\d)?$/.test(str))return null;
+    const kg=Number(str);return validWeight(kg)?kg:null;
+  }
+  weightForm.addEventListener("submit",async event=>{
+    event.preventDefault();
+    if(!weightEditing||weightForm.dataset.saving)return;
+    const kg=parseWeightInput($("weight-kg").value);
+    if(kg===null){formError("weight-error","Βάλε έγκυρο βάρος σε kg, με έως ένα δεκαδικό.");return}
+    const {day,version}=weightEditing;
+    formError("weight-error");saving(weightForm,true);
+    try{await write("weight",day,{id:day,date:day,kg,updated:Date.now()},version);weightDialog.close();render();say("Το βάρος αποθηκεύτηκε στη συσκευή ✓")}
+    catch(error){formError("weight-error",error.message)}
+    finally{saving(weightForm,false)}
+  });
+  $("delete-weight").addEventListener("click",async()=>{
+    if(!weightEditing?.existing||weightForm.dataset.saving||!window.confirm("Να διαγραφεί το βάρος της ημέρας;"))return;
+    const {day,version}=weightEditing;
+    formError("weight-error");saving(weightForm,true);
+    try{await write("weight",day,null,version);weightDialog.close();render();say("Η μέτρηση διαγράφηκε.")}
+    catch(error){formError("weight-error",error.message)}
+    finally{saving(weightForm,false)}
+  });
+  function weightSeries(entries,range,today){
+    const limit=range==="all"?null:shiftDay(today,1-Number(range));
+    return entries.filter(w=>!limit||(w.date>=limit&&w.date<=today)).sort((a,b)=>a.date.localeCompare(b.date));
+  }
+  function weightChart(rows){
+    if(!rows.length)return '<p class="weight-empty">Δεν υπάρχουν μετρήσεις για αυτό το διάστημα.</p>';
+    const W=360,H=190,L=46,R=13,T=16,B=36,values=rows.map(w=>w.kg);
+    const min=Math.min(...values),max=Math.max(...values),pad=Math.max(.5,(max-min)*.12),lo=min-pad,hi=max+pad;
+    const dates=rows.map(w=>Date.parse(w.date)),start=dates[0],end=dates.at(-1),span=end-start;
+    const x=i=>span?L+(dates[i]-start)/span*(W-L-R):(L+W-R)/2;
+    const y=v=>T+(hi-v)/(hi-lo)*(H-T-B);
+    const line=rows.map((w,i)=>x(i).toFixed(2)+","+y(w.kg).toFixed(2)).join(" ");
+    const ticks=Array.from({length:5},(_,i)=>hi-(hi-lo)*i/4);
+    const labels=ticks.map(v=>`<line x1="${L}" y1="${y(v)}" x2="${W-R}" y2="${y(v)}" class="weight-grid-line"/><text x="${L-6}" y="${y(v)+4}" text-anchor="end">${kgFmt.format(v)}</text>`).join("");
+    const pts=rows.map((w,i)=>`<circle cx="${x(i)}" cy="${y(w.kg)}" r="${rows.length>90?1.5:3}" class="weight-point"><title>${w.date}: ${kgFmt.format(w.kg)} kg</title></circle>`).join("");
+    const dateLabel=w=>w.date.slice(8,10)+"/"+w.date.slice(5,7)+"/"+w.date.slice(2,4);
+    const datesMarkup=rows.length===1?`<text x="${x(0)}" y="${H-12}" text-anchor="middle">${dateLabel(rows[0])}</text>`:`<text x="${L}" y="${H-12}">${dateLabel(rows[0])}</text><text x="${W-R}" y="${H-12}" text-anchor="end">${dateLabel(rows.at(-1))}</text>`;
+    return `<svg class="weight-chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Γράφημα βάρους σε κιλά από ${rows[0].date} έως ${rows.at(-1).date}">${labels}<polyline points="${line}" class="weight-trend-line"/>${pts}${datesMarkup}</svg>`;
+  }
+  function renderWeightStats(){
+    if(!weightStatsOpen)return '<section class="account-panel weight-stats-panel"><button type="button" data-weight-stats class="weight-stats-toggle" aria-expanded="false"><span>Στατιστικά βάρους<small>Γράφημα και ιστορικό μετρήσεων</small></span><span aria-hidden="true">⌄</span></button></section>';
+    const rows=weightSeries(weights,weightRange,localKey(new Date())),latest=rows.at(-1),first=rows[0],delta=latest&&first?Math.round((latest.kg-first.kg)*10)/10:null;
+    return `<section class="account-panel weight-stats-panel"><button type="button" data-weight-stats class="weight-stats-toggle" aria-expanded="true"><span>Στατιστικά βάρους<small>Γράφημα και ιστορικό μετρήσεων</small></span><span aria-hidden="true">⌃</span></button>
+      <div class="weight-ranges" aria-label="Διάστημα">${[["30","30 ημέρες"],["90","90 ημέρες"],["all","Όλα"]].map(([key,label])=>`<button type="button" data-weight-range="${key}" aria-pressed="${weightRange===key}">${label}</button>`).join("")}</div>
+      <div class="weight-summary"><div><small>Τελευταία μέτρηση</small><strong>${latest?kgFmt.format(latest.kg)+" kg":"—"}</strong></div><div><small>Μεταβολή διαστήματος</small><strong>${delta===null||rows.length<2?"—":(delta>0?"+":"")+kgFmt.format(delta)+" kg"}</strong></div><div><small>Μετρήσεις</small><strong>${rows.length}</strong></div></div>
+      ${weightChart(rows)}
+      ${rows.length?`<details class="weight-history"><summary>Ιστορικό μετρήσεων (${rows.length})</summary><div>${rows.slice().reverse().map(w=>`<button type="button" data-weight-edit="${w.date}"><span>${shortFmt.format(parseDay(w.date))}</span><strong>${kgFmt.format(w.kg)} kg</strong><small>Αλλαγή</small></button>`).join("")}</div></details>`:""}
+    </section>`;
   }
 
   function photoBytes(value) {
@@ -473,6 +553,7 @@ async function startPlanner() {
           <p class="account-hint">${icon("check")} Οι εγγραφές σου διατηρούνται όταν κρύβεις μια ενότητα. Οι ρυθμίσεις συγχρονίζονται στον λογαριασμό σου.</p>
         </section>
         <section class="account-panel account-stats"><div><strong>${books.length}</strong><small>Τετράδια</small></div><div><strong>${notes.length}</strong><small>Σημειώσεις</small></div>${visibility.food?`<div><strong>${foods.length}</strong><small>Γεύματα</small></div>`:""}</section>
+        ${visibility.food?renderWeightStats():""}
         <button type="button" class="account-logout" data-account-logout>${icon("logout")} Αποσύνδεση</button>
       </div>`;
   }
@@ -667,6 +748,9 @@ async function startPlanner() {
     const button = event.target.closest("button");
     if (!button) return;
     if (button.hasAttribute("data-account-logout")) { signOut(); location.reload(); }
+    else if (button.dataset.weightEdit) openWeightEditor(button.dataset.weightEdit);
+    else if (button.hasAttribute("data-weight-stats")) {weightStatsOpen=!weightStatsOpen;render();main.querySelector("[data-weight-stats]")?.focus({preventScroll:true});}
+    else if (["30","90","all"].includes(button.dataset.weightRange)) {weightRange=button.dataset.weightRange;render();main.querySelector(`[data-weight-range="${weightRange}"]`)?.focus({preventScroll:true});}
     else if (button.dataset.foodAdd) openFoodEditor(button.dataset.foodAdd);
     else if (button.dataset.foodEdit) openFoodEditor("",button.dataset.foodEdit);
     else if (button.hasAttribute("data-new-note")) openEditor();
@@ -709,7 +793,7 @@ async function startPlanner() {
     const dialog=button.closest("dialog");
     if(!dialog.querySelector("form")?.dataset.saving)dialog.close();
   }));
-  for (const dialog of [noteDialog,foodDialog,bookDialog]) {
+  for (const dialog of [noteDialog,foodDialog,bookDialog,weightDialog]) {
     dialog?.addEventListener("cancel",event=>{
       if(dialog.querySelector("form")?.dataset.saving)event.preventDefault();
     });
