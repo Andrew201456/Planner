@@ -194,7 +194,7 @@ export async function openPlanner(token) {
   async function pages(session, receive) {
     let cursor = "";
     do {
-      const page = await api("planner?types=all&prefs=1" + (cursor ? "&after=" + encodeURIComponent(cursor) : ""), {}, session);
+      const page = await api("planner?types=all&prefs=1&weights=1" + (cursor ? "&after=" + encodeURIComponent(cursor) : ""), {}, session);
       if (!Array.isArray(page.records) || (page.next && page.next <= cursor)) throw new Error("page");
       if (page.records.some(row => !row || !validVersion(row.version) || !validRecord(row.key, row.value))) throw new Error("record");
       await receive(page.records);
@@ -235,6 +235,8 @@ export async function openPlanner(token) {
             entries.put({key:"food:"+id,version:nextVersion(current.version,writer),base:null,dirty:1,
               value:{...value,id,name:value.name.slice(0,285)+" (αντίγραφο)"}});
             conflictMessage="Η καταχώρηση φαγητού άλλαξε σε δύο συσκευές. Διατηρήθηκε και η δική σου αλλαγή ως αντίγραφο.";
+          } else if (row.key.startsWith("weight:") && current.value && JSON.stringify(current.value) !== JSON.stringify(row.value)) {
+            conflictMessage = "Το βάρος της ημέρας άλλαξε σε άλλη συσκευή. Εμφανίζεται η καταχώρηση του λογαριασμού· μπορείς να την ελέγξεις ξανά.";
           } else if (!current.value && row.value) {
             conflictMessage = "Η καταχώρηση άλλαξε σε άλλη συσκευή πριν διαγραφεί. Μπορείς να την ελέγξεις ξανά.";
           }
