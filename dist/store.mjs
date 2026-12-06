@@ -194,7 +194,7 @@ export async function openPlanner(token) {
   async function pages(session, receive) {
     let cursor = "";
     do {
-      const page = await api("planner?types=all&prefs=1&weights=1" + (cursor ? "&after=" + encodeURIComponent(cursor) : ""), {}, session);
+      const page = await api("planner?types=all&prefs=1&weights=1&sweets=1" + (cursor ? "&after=" + encodeURIComponent(cursor) : ""), {}, session);
       if (!Array.isArray(page.records) || (page.next && page.next <= cursor)) throw new Error("page");
       if (page.records.some(row => !row || !validVersion(row.version) || !validRecord(row.key, row.value))) throw new Error("record");
       await receive(page.records);
