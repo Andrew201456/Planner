@@ -106,7 +106,7 @@
         <label class="field"><span id="body-label">Σημείωση</span><textarea id="note-body" rows="5" maxlength="20000" placeholder="Γράψε εδώ…"></textarea></label>
         <div class="meta-fields">
           <label class="field">Τετράδιο <select id="note-book"></select></label>
-          <label class="field">Ημερομηνία <input id="note-date" type="date" min="0001-01-01" max="9999-12-31"></label>
+          <label class="field">Ημερομηνία <span class="date-control"><input id="note-date" type="date" min="0001-01-01" max="9999-12-31" aria-label="Ημερομηνία"><span class="date-control-display" aria-hidden="true"><svg><use href="./icons.svg#calendar"/></svg><span data-date-text>Χωρίς ημερομηνία</span></span></span></label>
         </div>
         <p class="form-error" id="note-error" role="alert" hidden></p>
       </div>
@@ -122,7 +122,7 @@
       <div class="sheet-body">
         <label class="field">Τι έφαγες; <input id="food-name" maxlength="300" placeholder="π.χ. Τοστ με τυρί"></label>
         <label class="field">Θερμίδες (προαιρετικά) <input id="food-calories" type="number" min="0" max="100000" step="1" inputmode="numeric" placeholder="kcal"></label>
-        <label class="field">Ημερομηνία <input id="food-date" type="date" min="0001-01-01" max="9999-12-31" required></label>
+        <label class="field">Ημερομηνία <span class="date-control"><input id="food-date" type="date" min="0001-01-01" max="9999-12-31" required aria-label="Ημερομηνία"><span class="date-control-display" aria-hidden="true"><svg><use href="./icons.svg#calendar"/></svg><span data-date-text>Επιλογή ημερομηνίας</span></span></span></label>
         <div class="food-sweet-field">
           <label class="sweet-check"><input id="food-sweet" type="checkbox"> Έφαγα γλυκό</label>
           <label class="field" id="food-sweet-details" hidden>Τι γλυκό έφαγες; <input id="food-sweet-name" type="text" maxlength="300" placeholder="π.χ. Παγωτό, σοκολάτα" autocomplete="off"></label>
