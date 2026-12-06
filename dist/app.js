@@ -52,6 +52,17 @@ async function startPlanner() {
   const parseDay = iso => new Date(iso + "T12:00:00");
   const validDay = iso => typeof iso === "string" && /^\d{4}-\d\d-\d\d$/.test(iso) && !iso.startsWith("0000") && localKey(parseDay(iso)) === iso;
 
+  // Keep the native date picker, but render its mobile value independently of WebKit's intrinsic date input width.
+  function displayDate(iso,optional=false){
+    return validDay(iso)?shortFmt.format(parseDay(iso)):(optional?"Χωρίς ημερομηνία":"Επιλογή ημερομηνίας");
+  }
+  function updateDateDisplay(input){
+    const text=input?.closest(".date-control")?.querySelector("[data-date-text]");
+    if(text)text.textContent=displayDate(input.value,input.id==="note-date");
+  }
+  document.addEventListener("input",event=>{if(event.target.matches?.(".date-control input[type=date]"))updateDateDisplay(event.target)});
+  document.addEventListener("change",event=>{if(event.target.matches?.(".date-control input[type=date]"))updateDateDisplay(event.target)});
+
   let books = [...presets];
   let notes = [], foods = [], weights = [];
   let sweets = new Map(), foodSweetState = null;
@@ -342,9 +353,9 @@ async function startPlanner() {
     const before=shiftDay(foodDay,-1), after=shiftDay(foodDay,1);
     return `<div class="page-head food-page-head"><div class="page-title-stack"><h1>Τι τρώω</h1><p>${foodDay===today?"Σήμερα":dayFmt.format(parseDay(foodDay))}</p></div><button class="primary" type="button" data-food-add="${foodDay}">${icon("plus")} Φαγητό</button></div>
       <div class="food-layout"><div class="food-date-bar"><a class="icon-button" href="#food/${validDay(before)?before:foodDay}" aria-label="Προηγούμενη ημέρα">${icon("left")}</a>
-        <label class="field"><span>${foodDay===today?"Σήμερα":dayFmt.format(parseDay(foodDay))}</span><input id="food-day" type="date" min="0001-01-01" max="9999-12-31" value="${foodDay}" aria-label="Ημερομηνία φαγητού"></label>
+        <label class="field date-nav-field"><span class="sr-only">Ημερομηνία φαγητού</span><span class="date-control"><input id="food-day" type="date" min="0001-01-01" max="9999-12-31" value="${foodDay}" aria-label="Ημερομηνία φαγητού"><span class="date-control-display" aria-hidden="true">${icon("calendar")}<span data-date-text>${html(displayDate(foodDay))}</span></span></span></label>
         <a class="icon-button" href="#food/${validDay(after)?after:foodDay}" aria-label="Επόμενη ημέρα">${icon("right")}</a></div>
-        <div class="food-links"><a class="text-action" href="#food/${today}">Σήμερα</a>${visibility.calendar ? `<a class="text-action" href="#calendar/${foodDay}">${icon("calendar")} Στο ημερολόγιο</a>` : ""}</div>
+        ${foodDay!==today||visibility.calendar?`<div class="food-links">${foodDay!==today?`<a class="text-action" href="#food/${today}">Σήμερα</a>`:""}${visibility.calendar ? `<a class="text-action food-calendar-link" href="#calendar/${foodDay}">${icon("calendar")} Στο ημερολόγιο</a>` : ""}</div>`:""}
         <div class="food-day-overview">${weightCard(foodDay)}${sweetCard(foodDay, today)}</div>${foodList(foodDay)}${renderWeightStats()}</div>`;
   }
 
@@ -522,6 +533,7 @@ async function startPlanner() {
     $("food-name").value=existing?.name??"";
     $("food-calories").value=existing?.calories??"";
     $("food-date").value=existing?.date??day;
+    updateDateDisplay($("food-date"));
     initFoodSweet($("food-date").value);
     $("delete-food").hidden=!existing;
     formError("food-error");foodDialog.showModal();
@@ -708,6 +720,7 @@ async function startPlanner() {
     $("note-title").value = n?.title ?? "";
     $("note-body").value = n?.kind === "list" ? n.items.map(item => item.label).join("\n") : n?.text ?? "";
     $("note-date").value = n?.date ?? (route.view === "calendar" ? selectedDay : "");
+    updateDateDisplay($("note-date"));
     $("delete-note").hidden = !n;
     formError("note-error");
     noteDialog.showModal();
