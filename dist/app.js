@@ -366,7 +366,7 @@ async function startPlanner() {
   }
   function renderFood(today) {
     const before=shiftDay(foodDay,-1), after=shiftDay(foodDay,1);
-    return `<div class="page-head food-page-head"><div class="page-title-stack"><h1>Τι τρώω</h1><p>${foodDay===today?"Σήμερα":dayFmt.format(parseDay(foodDay))}</p></div><button class="primary" type="button" data-food-add="${foodDay}">${icon("plus")} Φαγητό</button></div>
+    return `<div class="page-head food-page-head"><div class="page-title-stack"><h1>Τι τρώω</h1><p>${foodDay===today?"Σήμερα":dayFmt.format(parseDay(foodDay))}</p></div></div>
       <div class="food-layout"><div class="food-date-bar"><a class="icon-button" href="#food/${validDay(before)?before:foodDay}" aria-label="Προηγούμενη ημέρα">${icon("left")}</a>
         <label class="field date-nav-field"><span class="sr-only">Ημερομηνία φαγητού</span><span class="date-control"><input id="food-day" type="date" min="0001-01-01" max="9999-12-31" value="${foodDay}" aria-label="Ημερομηνία φαγητού"><span class="date-control-display" aria-hidden="true">${icon("calendar")}<span data-date-text>${html(displayDate(foodDay))}</span></span></span></label>
         <a class="icon-button" href="#food/${validDay(after)?after:foodDay}" aria-label="Επόμενη ημέρα">${icon("right")}</a></div>
