@@ -1,4 +1,8 @@
 import { validKey, validRecord, validVersion } from "../dist/model.mjs";
+function sweetClientRecord(row,version){
+  if(version!=="2"&&row.key.startsWith("sweet:")&&row.value){const {description,...value}=row.value;return {...row,value}}
+  return row;
+}
 
 const mirror = "https://andrew-imerisio-planner.flutedcloth5.chatgpt.site";
 const ready = new WeakMap();
@@ -295,8 +299,8 @@ export default {
         if (after && !validKey(after)) return json({ error: "cursor" }, 400);
         const { results } = await env.DB.prepare(
           "SELECT record_key, version, data FROM planner_records WHERE planner_id = ? AND record_key > ? AND (? = 1 OR record_key NOT LIKE 'food:%') AND (? = 1 OR record_key NOT LIKE 'pref:%') AND (? = 1 OR record_key NOT LIKE 'weight:%') AND (? = 1 OR record_key NOT LIKE 'sweet:%') ORDER BY record_key LIMIT 12"
-        ).bind(owner, after, url.searchParams.get("types")==="all"?1:0, url.searchParams.get("prefs")==="1"?1:0, url.searchParams.get("weights")==="1"?1:0, url.searchParams.get("sweets")==="1"?1:0).all();
-        return json({ records: results.map(unpack), next: results.length === 12 ? results.at(-1).record_key : null });
+        ).bind(owner, after, url.searchParams.get("types")==="all"?1:0, url.searchParams.get("prefs")==="1"?1:0, url.searchParams.get("weights")==="1"?1:0, ["1","2"].includes(url.searchParams.get("sweets"))?1:0).all();
+        return json({ records: results.map(row=>sweetClientRecord(unpack(row),url.searchParams.get("sweets"))), next: results.length === 12 ? results.at(-1).record_key : null });
       }
       if (request.method !== "PUT") return json({ error: "method" }, 405);
       const entry = await readRecord(request);
@@ -316,7 +320,7 @@ export default {
       ]);
       if(managedKey){const row=await accountRow(env.DB,username);if(!row||row.deleted_at!==null||row.session_key!==managedKey)return json({error:"authorization"},401);}
       if(!current.results[0])return json({error:"authorization"},401);
-      return json(unpack(current.results[0]));
+      return json(sweetClientRecord(unpack(current.results[0]),url.searchParams.get("sweets")));
     } catch {
       return json({ error: "storage_unavailable" }, 503);
     }
