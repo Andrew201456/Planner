@@ -918,3 +918,23 @@ dialog::backdrop{background:rgba(9,17,31,.46)}
  .food-date-bar .date-control-display{font-size:14px}
  .food-date-bar .date-control-display svg{display:none}
 }
+
+/* v32 — daily dessert checkbox and meal groups. */
+.daily-sweet-check{gap:7px;min-height:44px;font-size:.81rem;line-height:1.35;max-width:100%;font-weight:600;white-space:normal}
+.daily-sweet-check input{flex:0 0 19px;width:19px;height:19px;accent-color:var(--blue)}
+.sweet-start{min-height:36px;font-size:.72rem;text-align:left;padding:0}
+.food-day-overview .sweet-day-card{gap:5px}
+.food-day-overview .sweet-day-description{overflow-wrap:anywhere;max-width:100%}
+.meal-groups{display:grid;gap:12px;margin-top:14px}
+.meal-group{padding:10px 11px;border:1px solid var(--workspace-border);border-radius:16px;background:var(--surface-subtle);min-width:0}
+.meal-group-head{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:38px}
+.meal-group-label{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap;min-width:0}
+.meal-group-label h3{font-size:.92rem;font-weight:700;color:var(--ink);letter-spacing:-.02em}
+.meal-group-label small{font-size:.72rem;color:var(--muted)}
+.meal-group .meal-add{border:1px solid var(--workspace-border);background:var(--surface);color:var(--blue);border-radius:11px;width:40px;height:40px;flex:none}
+.meal-group .meal-add svg{width:18px;height:18px}
+.meal-group .food-list{margin-top:7px;gap:6px}
+.meal-group .food-list li,.meal-group .food-list li+li{background:var(--surface);padding:9px}
+.meal-empty{color:var(--muted);font-size:.76rem;padding:3px 0 4px}
+#food-meal{width:100%;min-width:0;max-width:100%}
+@media(max-width:350px){.daily-sweet-check{font-size:.73rem;gap:5px}.meal-group{padding:8px}}
