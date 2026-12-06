@@ -10,7 +10,7 @@ export const presets = [
   { id: "ideas", name: "Ιδέες", color: "apricot", icon: "ideas", created: 0 }
 ];
 
-export const validKey = key => typeof key === "string" && (key === "pref:visibility" || /^(book|note|food):[A-Za-z0-9-]{1,70}$/.test(key) || /^weight:\d{4}-\d{2}-\d{2}$/.test(key));
+export const validKey = key => typeof key === "string" && (key === "pref:visibility" || /^(book|note|food):[A-Za-z0-9-]{1,70}$/.test(key) || /^(weight|sweet):\d{4}-\d{2}-\d{2}$/.test(key));
 export const validVersion = version => typeof version === "string" &&
   /^\d{16}-[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/.test(version);
 
@@ -34,6 +34,8 @@ export function validRecord(key, value) {
   const [type, id] = key.split(":");
   if (!value || value.id !== id) return false;
   if (type === "pref") return key === "pref:visibility" && Object.keys(value).length === 4 && ["calendar","food","miniCalendar"].every(k => typeof value[k] === "boolean");
+  if (type === "sweet") return Object.keys(value).length === 3 && typeof value.ate === "boolean" &&
+    !id.startsWith("0000") && Number.isFinite(Date.parse(id)) && new Date(id).toISOString().slice(0,10) === id && Number.isSafeInteger(value.updated);
   if (type === "weight") return Object.keys(value).length === 4 && value.date === id &&
     !id.startsWith("0000") && Number.isFinite(Date.parse(id)) && new Date(id).toISOString().slice(0,10) === id &&
     validWeight(value.kg) && Number.isSafeInteger(value.updated);
@@ -58,4 +60,16 @@ export function validRecord(key, value) {
     listLength += item.label.length;
   }
   return listLength <= 20000;
+}
+
+/** Count calendar days, not elapsed local hours (DST does not affect the count). */
+export function sweetStreak(entries, today) {
+  let first = "", lastSweet = "";
+  for (const { id, ate } of entries) {
+    if (id > today) continue;
+    if (!first || id < first) first = id;
+    if (ate && id > lastSweet) lastSweet = id;
+  }
+  if (!first) return null;
+  return (Date.parse(today) - Date.parse(lastSweet || first)) / 86400000 + (lastSweet ? 0 : 1);
 }
