@@ -7,7 +7,7 @@ async function startPlanner() {
   const bookDialog = $("book-dialog");
   const noteForm = $("note-form");
   const bookForm = $("book-form");
-  const [{ colors, presets, validFoodPhoto, FOOD_PHOTO_MAX_BYTES, validWeight, sweetStreak }, { openPlanner, legacyEntries, signIn, restoreSession, signOut, accountName }] = await Promise.all([
+  const [{ colors, presets, validFoodPhoto, FOOD_PHOTO_MAX_BYTES, validWeight, sweetStreak, mealTypes, validMeal }, { openPlanner, legacyEntries, signIn, restoreSession, signOut, accountName }] = await Promise.all([
     import("./model.mjs"), import("./store.mjs")
   ]);
   let session;
@@ -65,7 +65,7 @@ async function startPlanner() {
 
   let books = [...presets];
   let notes = [], foods = [], weights = [];
-  let sweets = new Map(), foodSweetState = null;
+  let sweets = new Map(), sweetBusy = false;
   let weightEditing=null, weightStatsOpen=false, weightRange="all";
   const weightDialog=$("weight-dialog"),weightForm=$("weight-form");
   let foodDay = localKey(new Date()), foodEditing = null;
@@ -334,15 +334,29 @@ async function startPlanner() {
       <div class="days">${days.join("")}</div>${!mini && visibility.food ? '<p class="food-legend"><i></i> Καταγραφή φαγητού</p>' : ""}</section>`;
   }
 
+  function mealGroups(list){
+    const groups=Object.entries(mealTypes).map(([key,title])=>({key,title,entries:list.filter(f=>f.meal===key)}));
+    const legacy=list.filter(f=>!validMeal(f.meal));
+    if(legacy.length)groups.push({key:"",title:"Χωρίς κατηγορία",entries:legacy});
+    return groups;
+  }
+  function foodEntry(f){
+    return `<li>${f.photo && validFoodPhoto(f.photo) ? `<img class="food-thumb" src="${html(f.photo)}" alt="Φωτογραφία: ${html(f.name)}" loading="lazy" decoding="async">` : '<span class="food-bullet"></span>'}<div><strong>${html(f.name)}</strong><small>${f.calories===null ? "Χωρίς θερμίδες" : f.calories.toLocaleString("el-GR")+" kcal"}</small></div><button type="button" class="icon-button" data-food-edit="${f.id}" aria-label="Επεξεργασία: ${html(f.name)}">${icon("pencil")}</button></li>`;
+  }
   function foodList(day, compact = false) {
     const list = foods.filter(f=>f.date===day);
     const known = list.filter(f=>f.calories!==null);
     const total = known.reduce((sum,f)=>sum+f.calories,0);
     const summary = known.length ? total.toLocaleString("el-GR")+" kcal" : "—";
+    const groups=mealGroups(list);
     return `<section class="food-panel">
       <div class="section-head"><h2>${icon("food")} Τι τρώω</h2><button class="text-action" type="button" data-food-add="${day}">${icon("plus")} Προσθήκη</button></div>
       <div class="food-total"><div class="food-total-label"><span class="food-total-icon">${icon("food")}</span><span>Καταγεγραμμένες θερμίδες <small>${list.length} καταχωρήσεις${known.length<list.length ? " · "+(list.length-known.length)+" χωρίς θερμίδες" : ""}</small></span></div><strong>${summary}</strong></div>
-      ${list.length ? '<ul class="food-list">'+list.map(f=>`<li>${f.photo && validFoodPhoto(f.photo) ? `<img class="food-thumb" src="${html(f.photo)}" alt="Φωτογραφία: ${html(f.name)}" loading="lazy" decoding="async">` : '<span class="food-bullet"></span>'}<div><strong>${html(f.name)}</strong><small>${f.calories===null ? "Χωρίς θερμίδες" : f.calories.toLocaleString("el-GR")+" kcal"}</small></div><button type="button" class="icon-button" data-food-edit="${f.id}" aria-label="Επεξεργασία: ${html(f.name)}">${icon("pencil")}</button></li>`).join("")+'</ul>' : '<p class="food-empty">Δεν έχεις καταχωρήσει φαγητό για αυτή τη μέρα.</p>'}
+      <div class="meal-groups">${groups.map(group=>{
+        const subtotal=group.entries.filter(f=>f.calories!==null);
+        const kcal=subtotal.reduce((sum,f)=>sum+f.calories,0);
+        return `<section class="meal-group" data-meal-group="${group.key||"legacy"}"><div class="meal-group-head"><div class="meal-group-label"><h3>${group.title}</h3>${subtotal.length?`<small>${kcal.toLocaleString("el-GR")} kcal</small>`:""}</div>${group.key?`<button class="meal-add icon-button" type="button" data-food-add="${day}" data-food-meal="${group.key}" aria-label="Προσθήκη: ${group.title}">${icon("plus")}</button>`:""}</div>${group.entries.length?`<ul class="food-list">${group.entries.map(foodEntry).join("")}</ul>`:'<p class="meal-empty">Δεν υπάρχει καταχώρηση.</p>'}</section>`;
+      }).join("")}</div>
       ${compact ? `<a class="text-action" href="#food/${day}">Άνοιγμα ημερολογίου φαγητού ${icon("arrow")}</a>` : ""}
     </section>`;
   }
@@ -362,34 +376,25 @@ async function startPlanner() {
 
   const kgFmt=new Intl.NumberFormat("el-GR",{minimumFractionDigits:0,maximumFractionDigits:1});
   function sweetCard(day, today) {
-    const count=sweetStreak(sweets.values(),today),value=sweets.get(day);
-    return `<section class="sweet-day-card" aria-label="Στατιστικά γλυκού">
+    const count=sweetStreak(sweets.values(),today),value=sweets.get(day),disabled=sweetBusy||day>today;
+    return `<section class="sweet-day-card" aria-label="Ημερήσια καταγραφή γλυκού">
       <div class="sweet-card-copy" aria-live="polite"><span>Σερί χωρίς γλυκό</span><strong>${count===null?"—":count} <small>${count===1?"μέρα":"μέρες"}</small></strong></div>
-      ${value?.ate?`<span class="sweet-day-description">Γλυκό: <strong>${html(value.description||"Ναι")}</strong></span>`:""}
+      <label class="sweet-check daily-sweet-check"><input type="checkbox" data-sweet-day="${day}" ${value?.ate?"checked":""} ${disabled?"disabled":""}> <span>Έφαγα γλυκό</span></label>
+      ${value?.ate&&value.description?`<span class="sweet-day-description">${html(value.description)}</span>`:""}
+      ${count===null&&day<=today?`<button class="text-action sweet-start" type="button" data-sweet-start="${day}" ${disabled?"disabled":""}>Έναρξη μέτρησης</button>`:""}
     </section>`;
   }
-  function showSweetFields(){
-    const enabled=$("food-sweet").checked&&!$("food-sweet").disabled;
-    $("food-sweet-details").hidden=!enabled;
-    $("food-sweet-name").disabled=!enabled;
+  async function saveSweet(day,ate){
+    if(sweetBusy||!validDay(day)||day>localKey(new Date()))return;
+    const value=sweets.get(day);
+    if(value&&value.ate===ate)return;
+    const expected=versions.get("sweet:"+day)??null;
+    sweetBusy=true;render();
+    try{
+      await write("sweet",day,{id:day,ate,description:ate?(value?.description||""):"",updated:Date.now()},expected);
+    }catch(error){say(error.message);await loadData().catch(()=>{});}
+    finally{sweetBusy=false;renderedMarkup="";render();}
   }
-  function initFoodSweet(day){
-    const value=sweets.get(day),enabled=validDay(day)&&day<=localKey(new Date());
-    foodSweetState={day,version:versions.get("sweet:"+day)??null,existing:!!value,ate:!!value?.ate,description:value?.description||""};
-    $("food-sweet").disabled=!enabled;
-    $("food-sweet").checked=enabled&&foodSweetState.ate;
-    $("food-sweet-name").value=enabled?foodSweetState.description:"";
-    showSweetFields();
-  }
-  function sweetChange(state,day,ate,description,hasMeal,today){
-    if(!state||state.day!==day||day>today)return null;
-    const desc=ate?description.trim():"";
-    if(state.existing&&state.ate===ate&&(state.description||"")===desc)return null;
-    if(!state.existing&&!ate&&!hasMeal)return null;
-    return {id:day,ate,description:desc,updated:Date.now()};
-  }
-  $("food-sweet").addEventListener("change",showSweetFields);
-  $("food-date").addEventListener("change",()=>{const day=$("food-date").value;if(foodSweetState?.day!==day)initFoodSweet(day);});
 
   function weightCard(day){
     const value=weights.find(w=>w.date===day);
@@ -522,7 +527,7 @@ async function startPlanner() {
   $("food-photo-remove").onclick=()=>{if(foodForm.dataset.saving)return;foodPhotoTicket++;foodPhoto=null;foodPhotoLoading(false);showFoodPhoto();$("food-photo-status").textContent="";};
   foodDialog.addEventListener("close",()=>{if(foodDialog.open)return;foodPhotoTicket++;foodPhotoLoading(false);foodPhoto=null;showFoodPhoto();});
 
-  function openFoodEditor(day,id) {
+  function openFoodEditor(day,id,meal="") {
     if (!visibility.food || !foodDialog || !foodForm) return;
     const existing=id ? foods.find(f=>f.id===id) : null;
     if(id&&!existing)return;
@@ -530,11 +535,11 @@ async function startPlanner() {
     foodForm.reset();
     foodPhotoTicket++;foodPhoto=existing?.photo&&validFoodPhoto(existing.photo)?existing.photo:null;foodPhotoLoading(false);showFoodPhoto();$("food-photo-status").textContent="";
     $("food-heading").textContent=existing?"Επεξεργασία φαγητού":"Νέα καταχώρηση φαγητού";
+    $("food-meal").value=validMeal(existing?.meal)?existing.meal:validMeal(meal)?meal:"";
     $("food-name").value=existing?.name??"";
     $("food-calories").value=existing?.calories??"";
     $("food-date").value=existing?.date??day;
     updateDateDisplay($("food-date"));
-    initFoodSweet($("food-date").value);
     $("delete-food").hidden=!existing;
     formError("food-error");foodDialog.showModal();
   }
@@ -543,25 +548,17 @@ async function startPlanner() {
     if(foodForm.dataset.saving||foodPhotoBusy)return;
     const name=$("food-name").value.trim(),day=$("food-date").value,raw=$("food-calories").value;
     const calories=raw===""?null:Number(raw);
-    if(foodSweetState?.day!==day)initFoodSweet(day);
-    const sweet=sweetChange(foodSweetState,day,$("food-sweet").checked,$("food-sweet-name").value,!!name,localKey(new Date()));
-    if(!validDay(day)||(!name&&(foodEditing||!sweet||calories!==null||foodPhoto))||calories!==null&&(!Number.isSafeInteger(calories)||calories<0||calories>100000)){
-      formError("food-error","Συμπλήρωσε φαγητό ή καταγραφή γλυκού και έγκυρη ημερομηνία. Για θερμίδες ή φωτογραφία χρειάζεται όνομα φαγητού.");return;
+    const meal=$("food-meal").value;
+    if(!name||!validMeal(meal)||!validDay(day)||calories!==null&&(!Number.isSafeInteger(calories)||calories<0||calories>100000)){
+      formError("food-error","Συμπλήρωσε κατηγορία, φαγητό και έγκυρη ημερομηνία. Οι θερμίδες είναι προαιρετικές.");return;
     }
     formError("food-error"); saving(foodForm,true);
     try{
-      // Only change the daily flag if the user actually changed it or starts a new day.
-      if(sweet){
-        await write("sweet",day,sweet,foodSweetState.version);
-        foodSweetState={day,version:versions.get("sweet:"+day)??null,existing:true,ate:sweet.ate,description:sweet.description};
-      }
-      if(name){
-        const id=foodEditing?.id??makeId(),now=Date.now();
-        await write("food",id,{id,name,date:day,calories,created:foodEditing?.created??now,updated:now,...(foodPhoto?{photo:foodPhoto}:{})},foodEditing?.version??null);
-      }
+      const id=foodEditing?.id??makeId(),now=Date.now();
+      await write("food",id,{id,name,meal,date:day,calories,created:foodEditing?.created??now,updated:now,...(foodPhoto?{photo:foodPhoto}:{})},foodEditing?.version??null);
       foodDialog.close();
       location.hash=(route.view==="calendar"?"calendar/":"food/")+day;
-      render();say(name?"Η καταχώρηση αποθηκεύτηκε στη συσκευή ✓":"Το γλυκό αποθηκεύτηκε στη συσκευή ✓");
+      render();say("Η καταχώρηση αποθηκεύτηκε στη συσκευή ✓");
     }catch(error){formError("food-error",error.message);}
     finally{saving(foodForm,false);}
   });
@@ -830,7 +827,8 @@ async function startPlanner() {
     else if (button.dataset.weightEdit) openWeightEditor(button.dataset.weightEdit);
     else if (button.hasAttribute("data-weight-stats")) {weightStatsOpen=!weightStatsOpen;render();if(weightStatsOpen)animateWeightChart();main.querySelector("[data-weight-stats]")?.focus({preventScroll:true});}
     else if (["30","90","all"].includes(button.dataset.weightRange)) {weightRange=button.dataset.weightRange;render();animateWeightChart();main.querySelector(`[data-weight-range="${weightRange}"]`)?.focus({preventScroll:true});}
-    else if (button.dataset.foodAdd) openFoodEditor(button.dataset.foodAdd);
+    else if (button.dataset.sweetStart) saveSweet(button.dataset.sweetStart,false);
+    else if (button.dataset.foodAdd) openFoodEditor(button.dataset.foodAdd,undefined,button.dataset.foodMeal||"");
     else if (button.dataset.foodEdit) openFoodEditor("",button.dataset.foodEdit);
     else if (button.hasAttribute("data-new-note")) openEditor();
     else if (button.dataset.edit) openEditor(button.dataset.edit);
@@ -842,6 +840,7 @@ async function startPlanner() {
 
   main.addEventListener("change", async event => {
     const box = event.target;
+    if (box.matches("[data-sweet-day]")) {await saveSweet(box.dataset.sweetDay,box.checked);return;}
     if (box.matches("[data-visibility]")) {
       const key=box.dataset.visibility;
       if(preferenceBusy||!["calendar","food","miniCalendar"].includes(key))return;
