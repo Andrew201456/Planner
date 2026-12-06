@@ -174,7 +174,8 @@ async function startPlanner() {
     }
   }
 
-  let syncFailed = false;
+  let syncFailed = false, lastSyncNotice = null;
+  const SYNC_NOTICE_INTERVAL = 10 * 60 * 1000;
   function syncStatus(state) {
     const el = $("sync-status");
     if (state === "sending") return; // A retry is not proof of reconnection.
@@ -182,13 +183,19 @@ async function startPlanner() {
       clearTimeout(statusTimer);
       syncFailed = true;
       el.dataset.state = "unavailable";
-      el.textContent = "Χάθηκε η σύνδεση";
+      el.textContent = navigator.onLine === false
+        ? "Δεν υπάρχει σύνδεση στο διαδίκτυο, οι αλλαγές δεν συγχρονίζονται με το cloud"
+        : "Δεν είναι διαθέσιμη η σύνδεση με το cloud. Οι αλλαγές δεν συγχρονίζονται.";
       el.classList.remove("sync-leaving");
       el.hidden = false;
       return;
     }
     if (state !== "ready" && state !== "saved") return;
     if (navigator.onLine === false) return syncStatus("unavailable");
+    const now = Date.now(), recovered = syncFailed;
+    // Throttle only the success banner. Keep the existing sync cadence unchanged.
+    if (!recovered && lastSyncNotice !== null && now - lastSyncNotice < SYNC_NOTICE_INTERVAL) return;
+    lastSyncNotice = now;
     clearTimeout(statusTimer);
     syncFailed = false;
     el.dataset.state = "ready";
