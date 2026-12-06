@@ -28,6 +28,8 @@ export function validFoodPhoto(value) {
 export function validWeight(value) {
   return typeof value === "number" && Number.isFinite(value) && value >= 1 && value <= 700 && Math.abs(value * 10 - Math.round(value * 10)) < 1e-7;
 }
+export const mealTypes = Object.freeze({breakfast:"Πρωινό",lunch:"Μεσημεριανό",afternoon:"Απογευματινό",dinner:"Βραδινό"});
+export const validMeal = value => typeof value === "string" && Object.hasOwn(mealTypes,value);
 export function validRecord(key, value) {
   if (!validKey(key)) return false;
   if (value === null) return true;
@@ -47,7 +49,8 @@ export function validRecord(key, value) {
     /^\d{4}-\d\d-\d\d$/.test(value.date) && !value.date.startsWith("0000") &&
     Number.isFinite(Date.parse(value.date)) && new Date(value.date).toISOString().slice(0,10) === value.date &&
     (value.calories === null || Number.isSafeInteger(value.calories) && value.calories >= 0 && value.calories <= 100000) &&
-    Number.isSafeInteger(value.created) && Number.isSafeInteger(value.updated) && validFoodPhoto(value.photo);
+    Number.isSafeInteger(value.created) && Number.isSafeInteger(value.updated) && validFoodPhoto(value.photo) &&
+    (value.meal === undefined || validMeal(value.meal));
   const { title, text, kind, items, date, bookId, updated } = value;
   if (typeof title !== "string" || title.length > 160 || typeof text !== "string" || text.length > 20000 ||
       !["text", "list"].includes(kind) || !Array.isArray(items) || items.length > 10000 ||
