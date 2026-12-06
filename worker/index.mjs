@@ -311,7 +311,11 @@ export default {
       const [, current] = await env.DB.batch([
         env.DB.prepare(`INSERT INTO planner_records (planner_id, record_key, version, data)
           SELECT ?, ?, ?, ? WHERE ? IS NULL OR EXISTS(SELECT 1 FROM planner_accounts WHERE username=? AND deleted_at IS NULL AND session_key=?) ON CONFLICT(planner_id, record_key) DO UPDATE SET
-          version = excluded.version, data = excluded.data WHERE excluded.version > planner_records.version
+          version = excluded.version, data = CASE
+            WHEN excluded.record_key LIKE 'food:%' AND excluded.data IS NOT NULL AND planner_records.data IS NOT NULL
+              AND json_type(excluded.data,'$.meal') IS NULL AND json_type(planner_records.data,'$.meal') = 'text'
+            THEN json_set(excluded.data,'$.meal',json_extract(planner_records.data,'$.meal'))
+            ELSE excluded.data END WHERE excluded.version > planner_records.version
           AND ? = 0 AND (? = 0 OR planner_records.version = ?)`)
           .bind(owner, entry.key, entry.version, entry.value === null ? null : JSON.stringify(entry.value),
             managedKey, username, managedKey, entry.importOnly === true ? 1 : 0, checkBase ? 1 : 0, entry.base ?? null),
