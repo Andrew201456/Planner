@@ -938,3 +938,26 @@ dialog::backdrop{background:rgba(9,17,31,.46)}
 .meal-empty{color:var(--muted);font-size:.76rem;padding:3px 0 4px}
 #food-meal{width:100%;min-width:0;max-width:100%}
 @media(max-width:350px){.daily-sweet-check{font-size:.73rem;gap:5px}.meal-group{padding:8px}}
+
+/* v33 — animated forest-green backdrop in dark mode only. */
+:root[data-theme="dark"]{
+ --paper:#081f04;
+ --header-glass:rgba(8,31,4,.78);
+ --ambient-blue:rgba(57,112,38,.44);
+ --ambient-violet:rgba(22,76,34,.34);
+ --ambient-mint:rgba(105,143,45,.24);
+}
+:root[data-theme="dark"] .ambient-background::before{
+ background:radial-gradient(ellipse at 68% 24%,var(--ambient-blue),transparent 43%),radial-gradient(ellipse at 22% 78%,var(--ambient-violet),transparent 46%);
+ animation:planner-ambient-drift 19s ease-in-out infinite alternate;
+}
+:root[data-theme="dark"] .ambient-background::after{
+ background:radial-gradient(ellipse at 72% 77%,var(--ambient-mint),transparent 40%),radial-gradient(ellipse at 22% 24%,var(--ambient-violet),transparent 44%);
+ animation:planner-ambient-wave 27s ease-in-out infinite alternate;
+}
+@media(prefers-reduced-motion:reduce){
+ :root[data-theme="dark"] .ambient-background::before,:root[data-theme="dark"] .ambient-background::after{animation:none!important;transform:none}
+}
+/* No calorie UI; keep the meal groups compact. */
+.food-panel .meal-groups{margin-top:5px}
+.meal-group .food-list li>div{display:flex;align-items:center;min-height:32px}
