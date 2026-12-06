@@ -762,3 +762,122 @@ main{padding-top:clamp(22px,4vw,42px)}
 .food-sweet-field{display:grid;gap:7px;padding:8px 12px 12px;border:1px solid var(--workspace-border);border-radius:14px;background:var(--surface-subtle)}
 .food-sweet-field .sweet-check{min-height:36px;font-size:.9rem}.food-sweet-field .sweet-check input{accent-color:var(--blue)}.food-sweet-field>small{font-size:.73rem;color:var(--muted)}
 .food-sweet-field [hidden]{display:none!important}.sweet-day-description{font-size:.82rem;overflow-wrap:anywhere;min-width:0;color:var(--muted)}.sweet-day-description strong{color:inherit}
+
+/* v30 — polished Planner workspace. Visual-only: data and sync are unchanged. */
+:root{
+ --paper:#f3f6fb;--surface:#fff;--surface-subtle:#f3f6fa;--ink:#17263d;--muted:#5e6f86;--rule:#dbe4ef;
+ --workspace-border:rgba(64,92,139,.14);--header-glass:rgba(243,246,251,.76);
+ --ui-shadow:0 6px 22px rgba(37,60,99,.065),0 1px 3px rgba(37,60,99,.05);
+ --ui-deep-shadow:0 15px 40px rgba(37,60,99,.14);
+ --planner-card-top:rgba(255,255,255,.9);--planner-button:linear-gradient(145deg,#3564b3,#285297);
+ --planner-button-ink:#fff;--planner-edge:#dbe6f5;--planner-motion:cubic-bezier(.2,.85,.25,1);
+ --ambient-blue:rgba(105,158,246,.24);--ambient-violet:rgba(165,131,232,.16);--ambient-mint:rgba(85,188,171,.13);
+}
+:root[data-theme="dark"]{
+ --paper:#0c1424;--surface:#142137;--surface-subtle:#101b2e;--ink:#edf3ff;--muted:#a8b9d1;--rule:#293b56;
+ --workspace-border:rgba(163,190,228,.16);--header-glass:rgba(12,20,36,.77);
+ --ui-shadow:0 7px 22px rgba(0,0,0,.17),0 1px 3px rgba(0,0,0,.15);
+ --ui-deep-shadow:0 16px 42px rgba(0,0,0,.33);
+ --planner-card-top:rgba(163,195,247,.08);--planner-button:linear-gradient(145deg,#83b1ff,#5c88d8);
+ --planner-button-ink:#10213e;--planner-edge:#2d4568;
+ --ambient-blue:rgba(53,115,235,.26);--ambient-violet:rgba(119,78,206,.19);--ambient-mint:rgba(35,163,148,.13);
+}
+body{background:var(--paper)}
+.app-header{background:var(--header-glass);border-bottom-color:var(--workspace-border)}
+.app-header .brand{gap:9px}
+.app-header .brand img{border-radius:11px;transition:transform .28s var(--planner-motion)}
+.app-header .brand span{letter-spacing:-.05em}
+.app-header :is(.refresh-button,.theme-toggle,.account-open){transition:background .2s,transform .18s,box-shadow .2s}
+.app-header :is(.refresh-button,.theme-toggle,.account-open):active:not(:disabled){transform:scale(.94)}
+.page-title-stack{min-width:0;display:grid;gap:4px}
+.page-title-stack p{color:var(--muted);font-size:.82rem;font-weight:500;line-height:1.45}
+.page-title-stack p::first-letter{text-transform:uppercase}
+.page-head h1{font-weight:770;letter-spacing:-.045em}
+.page-head .primary{flex-shrink:0}
+.primary, :root[data-theme="dark"] .primary{background:var(--planner-button);color:var(--planner-button-ink);border:1px solid transparent;box-shadow:0 4px 12px rgba(48,89,158,.19),inset 0 1px 0 rgba(255,255,255,.18);border-radius:15px}
+.primary:not(:disabled):hover,:root[data-theme="dark"] .primary:not(:disabled):hover{background:var(--planner-button);color:var(--planner-button-ink);box-shadow:0 6px 16px rgba(48,89,158,.27)}
+:is(.note,.calendar-panel,.food-date-bar,.food-panel,.account-panel,.weight-day-card,.sweet-day-card){border-color:var(--workspace-border);box-shadow:var(--ui-shadow)}
+.note{border-left:3px solid var(--edge);background:var(--surface);border-radius:20px}
+.note .book-tag{border-radius:9px}
+.book-cover{border-radius:20px;background:linear-gradient(150deg,var(--workspace-sheen),transparent 65%),var(--cover);box-shadow:inset 0 1px 0 var(--tile-sheen),inset 5px 0 var(--tile-sheen),var(--ui-shadow)}
+.book-cover .cover-icon{border:1px solid var(--tile-sheen)}
+.book-cover .book-count{margin-top:5px}
+.book-cover:active{transform:scale(.975)}
+.book-cover .book-open-arrow{transition:transform .23s var(--planner-motion)}
+.empty{border:1px dashed var(--workspace-border);background:var(--surface-subtle)}
+.calendar-panel .day{font-variant-numeric:tabular-nums;transition:background .17s,transform .18s,color .17s,box-shadow .17s}
+.calendar-panel .day.selected{background:var(--action-bg);color:var(--action-text);box-shadow:0 4px 12px rgba(51,97,181,.25)}
+.calendar-panel .month-buttons .icon-button,.food-date-bar .icon-button{background:var(--surface-subtle);border:1px solid var(--workspace-border);border-radius:13px}
+.food-layout{max-width:740px;display:grid;gap:12px}
+.food-page-head{max-width:740px;margin-inline:auto}
+.food-date-bar{padding:10px 12px;background:var(--surface)}
+.food-date-bar label span{font-size:.76rem;color:var(--muted)}
+.food-date-bar .field input{margin-top:3px;background:var(--surface-subtle);border-color:var(--workspace-border);border-radius:12px}
+.food-links{margin:0;display:flex;justify-content:space-between}
+.food-day-overview{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;align-items:stretch}
+.food-day-overview .weight-day-card,.food-day-overview .sweet-day-card{margin:0;min-width:0;min-height:120px;padding:14px;display:flex;flex-direction:column;align-items:flex-start;justify-content:space-between;gap:10px;border-radius:20px}
+.food-day-overview .weight-day-card{background:linear-gradient(145deg,var(--overview-blue),var(--surface) 115%)}
+.food-day-overview .sweet-day-card{background:linear-gradient(145deg,var(--overview-purple),var(--surface) 115%)}
+.weight-card-copy>span,.sweet-card-copy>span{display:block;color:var(--muted);font-size:.78rem;font-weight:600;line-height:1.4}
+.sweet-card-copy{display:grid;gap:4px}
+.sweet-card-copy strong,.weight-card-copy strong{font-size:clamp(1.45rem,5vw,1.9rem);line-height:1.25;font-weight:740;letter-spacing:-.045em;font-variant-numeric:tabular-nums}
+.sweet-card-copy small,.weight-card-copy small{color:var(--muted);font-size:.78rem;font-weight:550;letter-spacing:0}
+.weight-edit-button{min-height:38px;padding:8px 11px;background:var(--surface);font-size:.77rem;border-radius:12px;transition:transform .18s var(--planner-motion)}
+.weight-edit-button:active,.weight-ranges button:active{transform:scale(.96)}
+.sweet-day-description{max-width:100%;font-size:.78rem}
+.calendar-layout .sweet-day-card{background:var(--surface);margin-top:12px}
+.food-panel{margin:0;background:var(--surface);padding:16px}
+.food-panel .food-total{border-radius:16px;border:1px solid var(--food-border)}
+.food-list{display:grid;gap:7px;margin-top:12px}
+.food-list li,.food-list li+li{background:var(--surface-subtle);border:1px solid var(--workspace-border);border-radius:14px;padding:10px;min-width:0}
+.food-list li>div strong{font-size:.9rem}
+.food-list .food-thumb{border-radius:11px}
+.food-list .icon-button{background:var(--surface);border:1px solid var(--workspace-border)}
+.weight-stats-panel{margin:0;background:var(--surface)}
+.weight-stats-toggle>span:last-child{font-size:1.3rem;color:var(--blue)}
+.weight-stats-toggle[aria-expanded=true]{padding-bottom:4px}
+.weight-summary>div{border:1px solid var(--workspace-border)}
+.weight-trend-line{stroke:#669cf0}
+.weight-point{fill:#669cf0}
+.account-profile{border-radius:24px}
+.account-panel{border-radius:20px}
+.field input,.field textarea,.field select{background:var(--surface-subtle);border-color:var(--input-border)}
+dialog{border:1px solid var(--workspace-border);background:var(--surface);box-shadow:var(--ui-deep-shadow)}
+dialog[open]{animation:planner-refined-sheet .30s var(--planner-motion) both}
+@keyframes planner-refined-sheet{from{opacity:.55;transform:translate3d(0,15px,0) scale(.985)}to{opacity:1;transform:translate3d(0,0,0) scale(1)}}
+dialog::backdrop{background:rgba(9,17,31,.46)}
+:root[data-theme="dark"] dialog::backdrop{background:rgba(2,7,18,.68)}
+.sheet-head{border-bottom-color:var(--workspace-border)}
+.sheet-actions{border-top-color:var(--workspace-border)}
+.food-sweet-field{border-color:var(--workspace-border);background:var(--surface-subtle)}
+#food-sweet-details:not([hidden]){animation:planner-field-reveal .18s ease-out both}
+@keyframes planner-field-reveal{from{opacity:.45;transform:translateY(-3px)}to{opacity:1;transform:none}}
+.login-card,:root[data-theme="dark"] .login-card{background:var(--surface)!important;border-color:var(--workspace-border)!important;box-shadow:var(--ui-deep-shadow)!important}
+.login-screen:not([hidden]) .login-card{animation:planner-refined-sheet .34s var(--planner-motion) both}
+@media(min-width:1051px){
+ .app-header .main-nav.glass-nav{align-self:center;gap:4px;padding:5px;border:1px solid var(--workspace-border);border-radius:18px;background:var(--surface-subtle)}
+ .app-header .main-nav.glass-nav a{min-height:42px;padding:7px 12px;border:1px solid transparent;border-radius:13px;transition:background .22s,color .22s,transform .18s}
+ .app-header .main-nav.glass-nav a[aria-current="page"]{background:var(--overview-blue);color:var(--overview-blue-ink);border-color:var(--workspace-border)}
+}
+@media(hover:hover) and (pointer:fine){
+ .app-header .brand:hover img{transform:rotate(-5deg) scale(1.04)}
+ .food-list li:hover{border-color:var(--planner-edge)}
+ .weight-edit-button:hover,.weight-ranges button:hover{border-color:var(--blue)}
+}
+@media(max-width:730px){
+ .page-head h1{font-size:clamp(1.65rem,6.8vw,2rem)}
+ .page-title-stack p{font-size:.75rem}
+ .food-day-overview .weight-day-card,.food-day-overview .sweet-day-card{padding:12px;min-height:113px;border-radius:18px}
+ .food-panel{padding:13px}
+ .food-layout{gap:10px}
+ .main-nav.glass-nav::before{transition:transform .40s cubic-bezier(.22,.85,.23,1.08),width .24s ease,opacity .18s ease}
+ .main-nav.glass-nav a svg{transition:transform .22s var(--planner-motion)}
+ dialog[open]{animation:planner-mobile-sheet .32s var(--planner-motion) both}
+ @keyframes planner-mobile-sheet{from{opacity:.75;transform:translate3d(0,24px,0)}to{opacity:1;transform:translate3d(0,0,0)}}
+ .ambient-background::after{animation-duration:26s}
+}
+@media(max-width:350px){.food-day-overview{gap:7px}.food-day-overview .weight-day-card,.food-day-overview .sweet-day-card{padding:10px}.weight-edit-button{padding:7px;font-size:.73rem}}
+@media(prefers-reduced-motion:reduce){
+ .ambient-background::before,.ambient-background::after,dialog[open],dialog::backdrop,.login-screen:not([hidden]) .login-card,#food-sweet-details:not([hidden]){animation:none!important}
+ .main-nav.glass-nav::before,.main-nav.glass-nav a svg,.book-cover,.book-open-arrow,.weight-edit-button,.weight-ranges button,.calendar-panel .day,.app-header .brand img,.app-header :is(.refresh-button,.theme-toggle,.account-open){transition:none!important}
+}
