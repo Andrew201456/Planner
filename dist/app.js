@@ -572,13 +572,13 @@ async function startPlanner() {
   let renderedView = "", renderedTab = -1, renderedMarkup = "";
   let pageMotion, tabMotion, sectionMotions=[], renderedDayKey="";
   function cancelSectionMotions(){for(const motion of sectionMotions)motion.cancel();sectionMotions=[];}
-  function animateSections(selector,limit=8,step=25){
+  function animateSections(selector,limit=10,step=32){
     if(reducedMotion())return;
     cancelSectionMotions();
     const nodes=[...main.querySelectorAll(selector)].slice(0,limit);
     for(const [index,node] of nodes.entries()){
       if(typeof node.animate!=="function")continue;
-      sectionMotions.push(node.animate([{opacity:.55,transform:"translate3d(0,9px,0)"},{opacity:1,transform:"translate3d(0,0,0)"}],{duration:280,delay:Math.min(index*step,140),easing:"cubic-bezier(.16,1,.3,1)",fill:"backwards"}));
+      sectionMotions.push(node.animate([{opacity:.25,transform:"translate3d(0,15px,0) scale(.975)"},{opacity:1,transform:"translate3d(0,0,0) scale(1)"}],{duration:380,delay:Math.min(index*step,200),easing:"cubic-bezier(.16,1,.3,1)",fill:"backwards"}));
     }
   }
   const reducedMotion = () => window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches === true;
@@ -591,14 +591,14 @@ async function startPlanner() {
       if (!reducedMotion() && typeof main.animate === "function") {
         const direction = previousTab < 0 || previousTab === tabIndex ? 0 : Math.sign(tabIndex-previousTab);
         pageMotion = main.animate([
-          { opacity: .65, transform: "translate3d("+(direction*7)+"px,5px,0)" },
+          { opacity: .5, transform: "translate3d("+(direction*12)+"px,7px,0)" },
           { opacity: 1, transform: "translate3d(0,0,0)" }
-        ],{ duration: 250, easing: "cubic-bezier(.16,1,.3,1)" });
+        ],{ duration: 340, easing: "cubic-bezier(.16,1,.3,1)" });
       }
-      animateSections(".book-cover,.note,.calendar-panel,.food-date-bar,.food-day-overview,.food-panel,.weight-stats-panel,.account-profile,.account-panel",8,22);
+      animateSections(".book-cover,.note,.calendar-panel,.food-date-bar,.food-day-overview,.meal-group,.weight-stats-panel,.account-profile,.account-panel",10,32);
       renderedView = viewKey;
     } else if(dayKey && renderedDayKey!==dayKey){
-      animateSections(".food-day-overview,.food-panel,.calendar-layout>section:not(.calendar-panel)",3,22);
+      animateSections(".food-day-overview,.meal-group,.calendar-layout>section:not(.calendar-panel)",6,30);
     }
     renderedDayKey=dayKey;
     if (previousTab >= 0 && previousTab !== tabIndex) {
@@ -607,9 +607,9 @@ async function startPlanner() {
       if (!reducedMotion() && typeof svg?.animate === "function") {
         tabMotion = svg.animate([
           { transform: "scale(.86) translateY(1px)" },
-          { transform: "scale(1.16) translateY(-2px)", offset:.55 },
+          { transform: "scale(1.23) translateY(-3px)", offset:.55 },
           { transform: "scale(1) translateY(0)" }
-        ],{duration:360,easing:"cubic-bezier(.2,.7,.25,1)"});
+        ],{duration:450,easing:"cubic-bezier(.2,.7,.25,1)"});
       }
     }
     renderedTab = tabIndex;
