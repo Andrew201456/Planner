@@ -120,9 +120,14 @@
     <form id="food-form">
       <div class="sheet-head"><h2 id="food-heading">Νέα καταχώρηση φαγητού</h2><button class="icon-button" type="button" data-close aria-label="Κλείσιμο"><svg aria-hidden="true"><use href="./icons.svg#close"/></svg></button></div>
       <div class="sheet-body">
-        <label class="field">Τι έφαγες; <input id="food-name" maxlength="300" required placeholder="π.χ. Τοστ με τυρί"></label>
+        <label class="field">Τι έφαγες; <input id="food-name" maxlength="300" placeholder="π.χ. Τοστ με τυρί"></label>
         <label class="field">Θερμίδες (προαιρετικά) <input id="food-calories" type="number" min="0" max="100000" step="1" inputmode="numeric" placeholder="kcal"></label>
         <label class="field">Ημερομηνία <input id="food-date" type="date" min="0001-01-01" max="9999-12-31" required></label>
+        <div class="food-sweet-field">
+          <label class="sweet-check"><input id="food-sweet" type="checkbox"> Έφαγα γλυκό</label>
+          <label class="field" id="food-sweet-details" hidden>Τι γλυκό έφαγες; <input id="food-sweet-name" type="text" maxlength="300" placeholder="π.χ. Παγωτό, σοκολάτα" autocomplete="off"></label>
+          <small>Καταγραφή για την επιλεγμένη ημέρα.</small>
+        </div>
         <div class="food-photo-field">
           <span class="food-photo-label">Φωτογραφία <small>Προαιρετικά</small></span>
           <div class="food-photo-preview" id="food-photo-preview" hidden>
