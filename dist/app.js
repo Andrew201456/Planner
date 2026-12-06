@@ -340,12 +340,12 @@ async function startPlanner() {
   }
   function renderFood(today) {
     const before=shiftDay(foodDay,-1), after=shiftDay(foodDay,1);
-    return `<div class="page-head"><h1>Τι τρώω</h1><button class="primary" type="button" data-food-add="${foodDay}">${icon("plus")} Φαγητό</button></div>
+    return `<div class="page-head food-page-head"><div class="page-title-stack"><h1>Τι τρώω</h1><p>${foodDay===today?"Σήμερα":dayFmt.format(parseDay(foodDay))}</p></div><button class="primary" type="button" data-food-add="${foodDay}">${icon("plus")} Φαγητό</button></div>
       <div class="food-layout"><div class="food-date-bar"><a class="icon-button" href="#food/${validDay(before)?before:foodDay}" aria-label="Προηγούμενη ημέρα">${icon("left")}</a>
         <label class="field"><span>${foodDay===today?"Σήμερα":dayFmt.format(parseDay(foodDay))}</span><input id="food-day" type="date" min="0001-01-01" max="9999-12-31" value="${foodDay}" aria-label="Ημερομηνία φαγητού"></label>
         <a class="icon-button" href="#food/${validDay(after)?after:foodDay}" aria-label="Επόμενη ημέρα">${icon("right")}</a></div>
         <div class="food-links"><a class="text-action" href="#food/${today}">Σήμερα</a>${visibility.calendar ? `<a class="text-action" href="#calendar/${foodDay}">${icon("calendar")} Στο ημερολόγιο</a>` : ""}</div>
-        ${weightCard(foodDay)}${sweetCard(foodDay, today)}${foodList(foodDay)}${renderWeightStats()}</div>`;
+        <div class="food-day-overview">${weightCard(foodDay)}${sweetCard(foodDay, today)}</div>${foodList(foodDay)}${renderWeightStats()}</div>`;
   }
 
 
@@ -353,7 +353,7 @@ async function startPlanner() {
   function sweetCard(day, today) {
     const count=sweetStreak(sweets.values(),today),value=sweets.get(day);
     return `<section class="sweet-day-card" aria-label="Στατιστικά γλυκού">
-      <span class="sweet-streak" aria-live="polite">Σερί χωρίς γλυκό: <strong>${count===null?"—":count+(count===1?" μέρα":" μέρες")}</strong></span>
+      <div class="sweet-card-copy" aria-live="polite"><span>Σερί χωρίς γλυκό</span><strong>${count===null?"—":count} <small>${count===1?"μέρα":"μέρες"}</small></strong></div>
       ${value?.ate?`<span class="sweet-day-description">Γλυκό: <strong>${html(value.description||"Ναι")}</strong></span>`:""}
     </section>`;
   }
@@ -436,6 +436,13 @@ async function startPlanner() {
     const dateLabel=w=>w.date.slice(8,10)+"/"+w.date.slice(5,7)+"/"+w.date.slice(2,4);
     const datesMarkup=rows.length===1?`<text x="${x(0)}" y="${H-12}" text-anchor="middle">${dateLabel(rows[0])}</text>`:`<text x="${L}" y="${H-12}">${dateLabel(rows[0])}</text><text x="${W-R}" y="${H-12}" text-anchor="end">${dateLabel(rows.at(-1))}</text>`;
     return `<svg class="weight-chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Γράφημα βάρους σε κιλά από ${rows[0].date} έως ${rows.at(-1).date}">${labels}<polyline points="${line}" class="weight-trend-line"/>${pts}${datesMarkup}</svg>`;
+  }
+  function animateWeightChart(){
+    if(reducedMotion())return;
+    const line=main.querySelector(".weight-trend-line"),chart=main.querySelector(".weight-chart");
+    if(!line||!chart)return;
+    chart.animate?.([{opacity:.55,transform:"translateY(4px)"},{opacity:1,transform:"translateY(0)"}],{duration:240,easing:"ease-out"});
+    try{const length=line.getTotalLength();if(length>0&&Number.isFinite(length))line.animate?.([{strokeDasharray:length+" "+length,strokeDashoffset:length},{strokeDasharray:length+" "+length,strokeDashoffset:0}],{duration:460,easing:"cubic-bezier(.2,.8,.2,1)"});}catch{}
   }
   function renderWeightStats(){
     if(!weightStatsOpen)return '<section class="account-panel weight-stats-panel"><button type="button" data-weight-stats class="weight-stats-toggle" aria-expanded="false"><span>Στατιστικά βάρους<small>Γράφημα και ιστορικό μετρήσεων</small></span><span aria-hidden="true">⌄</span></button></section>';
@@ -555,23 +562,37 @@ async function startPlanner() {
   });
 
   let renderedView = "", renderedTab = -1, renderedMarkup = "";
-  let pageMotion, tabMotion;
+  let pageMotion, tabMotion, sectionMotions=[], renderedDayKey="";
+  function cancelSectionMotions(){for(const motion of sectionMotions)motion.cancel();sectionMotions=[];}
+  function animateSections(selector,limit=8,step=25){
+    if(reducedMotion())return;
+    cancelSectionMotions();
+    const nodes=[...main.querySelectorAll(selector)].slice(0,limit);
+    for(const [index,node] of nodes.entries()){
+      if(typeof node.animate!=="function")continue;
+      sectionMotions.push(node.animate([{opacity:.55,transform:"translate3d(0,9px,0)"},{opacity:1,transform:"translate3d(0,0,0)"}],{duration:280,delay:Math.min(index*step,140),easing:"cubic-bezier(.16,1,.3,1)",fill:"backwards"}));
+    }
+  }
   const reducedMotion = () => window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches === true;
-  function animateNavigation(viewKey, tabIndex) {
+  function animateNavigation(viewKey, tabIndex, dayKey="") {
     const nav = $("glass-nav") || document.querySelector(".main-nav");
     const previousTab = renderedTab;
     if (nav) {nav.dataset.tab = String(tabIndex); nav.style.setProperty("--glass-index", String(Math.max(0,tabIndex))); nav.dataset.active = String(tabIndex >= 0); }
     if (renderedView !== viewKey) {
-      pageMotion?.cancel();
+      pageMotion?.cancel();cancelSectionMotions();
       if (!reducedMotion() && typeof main.animate === "function") {
         const direction = previousTab < 0 || previousTab === tabIndex ? 0 : Math.sign(tabIndex-previousTab);
         pageMotion = main.animate([
-          { opacity: .25, transform: "translate3d("+(direction*9)+"px,7px,0)" },
+          { opacity: .65, transform: "translate3d("+(direction*7)+"px,5px,0)" },
           { opacity: 1, transform: "translate3d(0,0,0)" }
-        ],{ duration: 230, easing: "cubic-bezier(.2,.7,.25,1)" });
+        ],{ duration: 250, easing: "cubic-bezier(.16,1,.3,1)" });
       }
+      animateSections(".book-cover,.note,.calendar-panel,.food-date-bar,.food-day-overview,.food-panel,.weight-stats-panel,.account-profile,.account-panel",8,22);
       renderedView = viewKey;
+    } else if(dayKey && renderedDayKey!==dayKey){
+      animateSections(".food-day-overview,.food-panel,.calendar-layout>section:not(.calendar-panel)",3,22);
     }
+    renderedDayKey=dayKey;
     if (previousTab >= 0 && previousTab !== tabIndex) {
       tabMotion?.cancel();
       const svg = nav?.querySelector('[aria-current="page"] svg');
@@ -642,7 +663,7 @@ async function startPlanner() {
         <div class="page-head"><div class="book-heading color-${b.color}">${icon(b.icon)}<h1>${html(b.name)}</h1></div>${newNoteButton()}</div>
         ${noteList(notes.filter(n => n.bookId === b.id), "Δεν έχεις γράψει ακόμα σε αυτό το τετράδιο.")}</section>`;
     } else {
-      page = `<div class="page-head"><h1>Σημειώσεις</h1>${newNoteButton()}</div>
+      page = `<div class="page-head"><div class="page-title-stack"><h1>Σημειώσεις</h1><p>${dayFmt.format(parseDay(today))}</p></div>${newNoteButton()}</div>
         <section><div class="section-head"><h2>Τα τετράδιά μου</h2><button class="text-action" type="button" data-new-book>${icon("plus")}Τετράδιο</button></div>
         <div class="book-grid">${covers()}</div></section>
         <div class="home-lower${visibility.calendar&&visibility.miniCalendar?"":" no-mini-calendar"}"><section><div class="section-head"><h2>Πρόσφατες σημειώσεις</h2></div>${noteList(notes, "Οι σημειώσεις σου θα εμφανίζονται εδώ.")}</section>
@@ -651,12 +672,13 @@ async function startPlanner() {
     const markup = (storageMessage ? `<p class="storage-error" role="alert">${html(storageMessage)}</p>` : "") + page;
     // Avoid replacing controls or replaying effects when a poll has no visual changes.
     if (renderedMarkup !== markup) {
+      cancelSectionMotions();
       main.innerHTML = markup;
       renderedMarkup = markup;
     }
     document.title = (route.view === "book" ? route.book.name : route.view === "calendar" ? "Ημερολόγιο" : route.view === "food" ? "Τι τρώω" : route.view === "account" ? "Account" : "Σημειώσεις") + " · Planner";
     const viewKey = route.view === "book" ? "book:"+route.book.id : route.view;
-    animateNavigation(viewKey, tabs.indexOf(activeTab));
+    animateNavigation(viewKey, tabs.indexOf(activeTab),route.view==="food"?foodDay:route.view==="calendar"?selectedDay:"");
   }
 
   function formError(id, message = "") {
@@ -793,8 +815,8 @@ async function startPlanner() {
     if (!button) return;
     if (button.hasAttribute("data-account-logout")) { signOut(); location.reload(); }
     else if (button.dataset.weightEdit) openWeightEditor(button.dataset.weightEdit);
-    else if (button.hasAttribute("data-weight-stats")) {weightStatsOpen=!weightStatsOpen;render();main.querySelector("[data-weight-stats]")?.focus({preventScroll:true});}
-    else if (["30","90","all"].includes(button.dataset.weightRange)) {weightRange=button.dataset.weightRange;render();main.querySelector(`[data-weight-range="${weightRange}"]`)?.focus({preventScroll:true});}
+    else if (button.hasAttribute("data-weight-stats")) {weightStatsOpen=!weightStatsOpen;render();if(weightStatsOpen)animateWeightChart();main.querySelector("[data-weight-stats]")?.focus({preventScroll:true});}
+    else if (["30","90","all"].includes(button.dataset.weightRange)) {weightRange=button.dataset.weightRange;render();animateWeightChart();main.querySelector(`[data-weight-range="${weightRange}"]`)?.focus({preventScroll:true});}
     else if (button.dataset.foodAdd) openFoodEditor(button.dataset.foodAdd);
     else if (button.dataset.foodEdit) openFoodEditor("",button.dataset.foodEdit);
     else if (button.hasAttribute("data-new-note")) openEditor();
