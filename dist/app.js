@@ -7,7 +7,7 @@ async function startPlanner() {
   const bookDialog = $("book-dialog");
   const noteForm = $("note-form");
   const bookForm = $("book-form");
-  const [{ colors, presets, validFoodPhoto, FOOD_PHOTO_MAX_BYTES, validWeight }, { openPlanner, legacyEntries, signIn, restoreSession, signOut, accountName }] = await Promise.all([
+  const [{ colors, presets, validFoodPhoto, FOOD_PHOTO_MAX_BYTES, validWeight, sweetStreak }, { openPlanner, legacyEntries, signIn, restoreSession, signOut, accountName }] = await Promise.all([
     import("./model.mjs"), import("./store.mjs")
   ]);
   let session;
@@ -54,6 +54,7 @@ async function startPlanner() {
 
   let books = [...presets];
   let notes = [], foods = [], weights = [];
+  let sweets = new Map(), sweetBusy = false;
   let weightEditing=null, weightStatsOpen=false, weightRange="all";
   const weightDialog=$("weight-dialog"),weightForm=$("weight-form");
   let foodDay = localKey(new Date()), foodEditing = null;
@@ -74,7 +75,7 @@ async function startPlanner() {
       ...presets.map(value => ({ key: "book:" + value.id, value })), ...(accountName?.(session)==="markarv"?legacyEntries():[])
     ];
     if (ticket !== reading) return;
-    const loadedBooks = [], loadedNotes = [], loadedFoods = [], loadedWeights = [], nextVersions = new Map();
+    const loadedBooks = [], loadedNotes = [], loadedFoods = [], loadedWeights = [], loadedSweets = new Map(), nextVersions = new Map();
     let nextVisibility = defaultVisibility();
     for (const { key, value, version } of entries) {
       // Retain weight tombstone versions so a deleted day can be entered again.
@@ -84,6 +85,7 @@ async function startPlanner() {
       if (key === "pref:visibility") nextVisibility = {...defaultVisibility(),...value};
       else if (key.startsWith("note:")) loadedNotes.push(value);
       else if (key.startsWith("food:")) loadedFoods.push(value);
+      else if (key.startsWith("sweet:")) loadedSweets.set(value.id, value);
       else if (key.startsWith("weight:")) loadedWeights.push(value);
       else if (key.startsWith("book:")) loadedBooks.push({ ...value, icon: presetIcons.get(value.id) || "pages" });
     }
@@ -93,6 +95,7 @@ async function startPlanner() {
     notes = loadedNotes.sort((a, b) => b.updated - a.updated || a.id.localeCompare(b.id));
     foods = loadedFoods.sort((a,b)=>a.created-b.created || a.id.localeCompare(b.id));
     weights = loadedWeights.sort((a,b)=>a.date.localeCompare(b.date));
+    sweets = loadedSweets;
     visibility = nextVisibility;
     versions = nextVersions;
   }
@@ -117,6 +120,8 @@ async function startPlanner() {
       books = books.filter(b => b.id !== id);
       if (saved.value) books.push({...saved.value,icon:presetIcons.get(id)||"pages"});
       books.sort((a,b)=>(presetOrder.get(a.id)??4)-(presetOrder.get(b.id)??4)||a.created-b.created||a.name.localeCompare(b.name,"el"));
+    } else if (type === "sweet") {
+      sweets.set(id, saved.value);
     } else if (type === "weight") {
       weights=weights.filter(x=>x.id!==id);
       if(saved.value)weights.push(saved.value);
@@ -340,11 +345,34 @@ async function startPlanner() {
         <label class="field"><span>${foodDay===today?"Σήμερα":dayFmt.format(parseDay(foodDay))}</span><input id="food-day" type="date" min="0001-01-01" max="9999-12-31" value="${foodDay}" aria-label="Ημερομηνία φαγητού"></label>
         <a class="icon-button" href="#food/${validDay(after)?after:foodDay}" aria-label="Επόμενη ημέρα">${icon("right")}</a></div>
         <div class="food-links"><a class="text-action" href="#food/${today}">Σήμερα</a>${visibility.calendar ? `<a class="text-action" href="#calendar/${foodDay}">${icon("calendar")} Στο ημερολόγιο</a>` : ""}</div>
-        ${weightCard(foodDay)}${foodList(foodDay)}${renderWeightStats()}</div>`;
+        ${weightCard(foodDay)}${sweetCard(foodDay, today)}${foodList(foodDay)}${renderWeightStats()}</div>`;
   }
 
 
   const kgFmt=new Intl.NumberFormat("el-GR",{minimumFractionDigits:0,maximumFractionDigits:1});
+  function sweetCard(day, today) {
+    const count = sweetStreak(sweets.values(), today);
+    return `<section class="sweet-day-card" aria-label="Καταγραφή γλυκού">
+      <label class="sweet-check"><input type="checkbox" data-sweet-day="${day}" ${sweets.get(day)?.ate ? "checked" : ""} ${sweetBusy || day > today ? "disabled" : ""}> ${day === today ? "Έφαγα γλυκό σήμερα" : "Έφαγα γλυκό"}</label>
+      <span class="sweet-streak" aria-live="polite">Σερί χωρίς γλυκό: <strong>${count === null ? "—" : count + (count === 1 ? " μέρα" : " μέρες")}</strong></span>
+      ${count === null && day === today ? `<button class="text-action" type="button" data-sweet-start="${today}" ${sweetBusy ? "disabled" : ""}>Έναρξη μέτρησης</button>` : ""}
+    </section>`;
+  }
+
+  async function saveSweet(day, ate) {
+    if (sweetBusy || !validDay(day) || day > localKey(new Date())) return;
+    sweetBusy = true;
+    render();
+    try { await write("sweet", day, {id:day, ate, updated:Date.now()}, versions.get("sweet:" + day) ?? null); }
+    catch (error) { say(error.message); }
+    finally {
+      sweetBusy = false;
+      renderedMarkup = "";
+      render();
+      main.querySelector(`[data-sweet-day="${day}"]`)?.focus({preventScroll:true});
+    }
+  }
+
   function weightCard(day){
     const value=weights.find(w=>w.date===day);
     return `<section class="weight-day-card"><div class="weight-card-copy"><span>Βάρος ημέρας</span><strong>${value?kgFmt.format(value.kg)+' <small>kg</small>':'— <small>kg</small>'}</strong></div><button type="button" class="weight-edit-button" data-weight-edit="${day}">${value?'Επεξεργασία':'+ Καταγραφή'}</button></section>`;
@@ -747,6 +775,7 @@ async function startPlanner() {
     const button = event.target.closest("button");
     if (!button) return;
     if (button.hasAttribute("data-account-logout")) { signOut(); location.reload(); }
+    else if (button.dataset.sweetStart) saveSweet(button.dataset.sweetStart, false);
     else if (button.dataset.weightEdit) openWeightEditor(button.dataset.weightEdit);
     else if (button.hasAttribute("data-weight-stats")) {weightStatsOpen=!weightStatsOpen;render();main.querySelector("[data-weight-stats]")?.focus({preventScroll:true});}
     else if (["30","90","all"].includes(button.dataset.weightRange)) {weightRange=button.dataset.weightRange;render();main.querySelector(`[data-weight-range="${weightRange}"]`)?.focus({preventScroll:true});}
@@ -772,6 +801,7 @@ async function startPlanner() {
       finally {preferenceBusy=false;renderedMarkup="";render(); main.querySelector(`[data-visibility="${key}"]`)?.focus({preventScroll:true});}
       return;
     }
+    if (box.matches("[data-sweet-day]")) { await saveSweet(box.dataset.sweetDay, box.checked); return; }
     if (box.id==="food-day") { if(validDay(box.value))location.hash="food/"+box.value; return; }
     if (!box.matches("[data-check]")) return;
     const n = notes.find(note => note.id === box.dataset.check);
