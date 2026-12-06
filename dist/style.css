@@ -757,3 +757,8 @@ main{padding-top:clamp(22px,4vw,42px)}
 .sweet-check{display:inline-flex;align-items:center;min-height:44px;gap:.55rem;cursor:pointer;font-weight:650}
 .sweet-check input{width:1.15rem;height:1.15rem;margin:0}
 .sweet-streak{font-size:.875rem}
+
+/* Daily dessert lives inside the food editor; only the summary stays on the page. */
+.food-sweet-field{display:grid;gap:7px;padding:8px 12px 12px;border:1px solid var(--workspace-border);border-radius:14px;background:var(--surface-subtle)}
+.food-sweet-field .sweet-check{min-height:36px;font-size:.9rem}.food-sweet-field .sweet-check input{accent-color:var(--blue)}.food-sweet-field>small{font-size:.73rem;color:var(--muted)}
+.food-sweet-field [hidden]{display:none!important}.sweet-day-description{font-size:.82rem;overflow-wrap:anywhere;min-width:0;color:var(--muted)}.sweet-day-description strong{color:inherit}
