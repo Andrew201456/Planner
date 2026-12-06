@@ -194,7 +194,7 @@ export async function openPlanner(token) {
   async function pages(session, receive) {
     let cursor = "";
     do {
-      const page = await api("planner?types=all&prefs=1&weights=1&sweets=1" + (cursor ? "&after=" + encodeURIComponent(cursor) : ""), {}, session);
+      const page = await api("planner?types=all&prefs=1&weights=1&sweets=2" + (cursor ? "&after=" + encodeURIComponent(cursor) : ""), {}, session);
       if (!Array.isArray(page.records) || (page.next && page.next <= cursor)) throw new Error("page");
       if (page.records.some(row => !row || !validVersion(row.version) || !validRecord(row.key, row.value))) throw new Error("record");
       await receive(page.records);
@@ -235,6 +235,8 @@ export async function openPlanner(token) {
             entries.put({key:"food:"+id,version:nextVersion(current.version,writer),base:null,dirty:1,
               value:{...value,id,name:value.name.slice(0,285)+" (αντίγραφο)"}});
             conflictMessage="Η καταχώρηση φαγητού άλλαξε σε δύο συσκευές. Διατηρήθηκε και η δική σου αλλαγή ως αντίγραφο.";
+          } else if (row.key.startsWith("sweet:") && current.value && JSON.stringify(current.value) !== JSON.stringify(row.value)) {
+            conflictMessage = "Η καταγραφή γλυκού άλλαξε σε άλλη συσκευή. Έλεγξε ξανά την ημέρα.";
           } else if (row.key.startsWith("weight:") && current.value && JSON.stringify(current.value) !== JSON.stringify(row.value)) {
             conflictMessage = "Το βάρος της ημέρας άλλαξε σε άλλη συσκευή. Εμφανίζεται η καταχώρηση του λογαριασμού· μπορείς να την ελέγξεις ξανά.";
           } else if (!current.value && row.value) {
@@ -262,7 +264,7 @@ export async function openPlanner(token) {
         onStatus("sending");
         for (const { key, value, version, base, importOnly } of pending) {
           if (session !== token) return false;
-          const row = await api("planner", { method: "PUT", body: JSON.stringify({ key, value, version, base, importOnly }) }, session);
+          const row = await api("planner?sweets=2", { method: "PUT", body: JSON.stringify({ key, value, version, base, importOnly }) }, session);
           if (row.key !== key || (!importOnly && base === undefined && row.version < version)) throw new Error("acknowledgement");
           if (await applyRemote([row], session, { version })) { notify(); await onChange(); }
           wrote = true;
