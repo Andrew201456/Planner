@@ -341,21 +341,15 @@ async function startPlanner() {
     return groups;
   }
   function foodEntry(f){
-    return `<li>${f.photo && validFoodPhoto(f.photo) ? `<img class="food-thumb" src="${html(f.photo)}" alt="Φωτογραφία: ${html(f.name)}" loading="lazy" decoding="async">` : '<span class="food-bullet"></span>'}<div><strong>${html(f.name)}</strong><small>${f.calories===null ? "Χωρίς θερμίδες" : f.calories.toLocaleString("el-GR")+" kcal"}</small></div><button type="button" class="icon-button" data-food-edit="${f.id}" aria-label="Επεξεργασία: ${html(f.name)}">${icon("pencil")}</button></li>`;
+    return `<li>${f.photo && validFoodPhoto(f.photo) ? `<img class="food-thumb" src="${html(f.photo)}" alt="Φωτογραφία: ${html(f.name)}" loading="lazy" decoding="async">` : '<span class="food-bullet"></span>'}<div><strong>${html(f.name)}</strong></div><button type="button" class="icon-button" data-food-edit="${f.id}" aria-label="Επεξεργασία: ${html(f.name)}">${icon("pencil")}</button></li>`;
   }
   function foodList(day, compact = false) {
     const list = foods.filter(f=>f.date===day);
-    const known = list.filter(f=>f.calories!==null);
-    const total = known.reduce((sum,f)=>sum+f.calories,0);
-    const summary = known.length ? total.toLocaleString("el-GR")+" kcal" : "—";
     const groups=mealGroups(list);
     return `<section class="food-panel">
       <div class="section-head"><h2>${icon("food")} Τι τρώω</h2><button class="text-action" type="button" data-food-add="${day}">${icon("plus")} Προσθήκη</button></div>
-      <div class="food-total"><div class="food-total-label"><span class="food-total-icon">${icon("food")}</span><span>Καταγεγραμμένες θερμίδες <small>${list.length} καταχωρήσεις${known.length<list.length ? " · "+(list.length-known.length)+" χωρίς θερμίδες" : ""}</small></span></div><strong>${summary}</strong></div>
       <div class="meal-groups">${groups.map(group=>{
-        const subtotal=group.entries.filter(f=>f.calories!==null);
-        const kcal=subtotal.reduce((sum,f)=>sum+f.calories,0);
-        return `<section class="meal-group" data-meal-group="${group.key||"legacy"}"><div class="meal-group-head"><div class="meal-group-label"><h3>${group.title}</h3>${subtotal.length?`<small>${kcal.toLocaleString("el-GR")} kcal</small>`:""}</div>${group.key?`<button class="meal-add icon-button" type="button" data-food-add="${day}" data-food-meal="${group.key}" aria-label="Προσθήκη: ${group.title}">${icon("plus")}</button>`:""}</div>${group.entries.length?`<ul class="food-list">${group.entries.map(foodEntry).join("")}</ul>`:'<p class="meal-empty">Δεν υπάρχει καταχώρηση.</p>'}</section>`;
+        return `<section class="meal-group" data-meal-group="${group.key||"legacy"}"><div class="meal-group-head"><div class="meal-group-label"><h3>${group.title}</h3></div>${group.key?`<button class="meal-add icon-button" type="button" data-food-add="${day}" data-food-meal="${group.key}" aria-label="Προσθήκη: ${group.title}">${icon("plus")}</button>`:""}</div>${group.entries.length?`<ul class="food-list">${group.entries.map(foodEntry).join("")}</ul>`:'<p class="meal-empty">Δεν υπάρχει καταχώρηση.</p>'}</section>`;
       }).join("")}</div>
       ${compact ? `<a class="text-action" href="#food/${day}">Άνοιγμα ημερολογίου φαγητού ${icon("arrow")}</a>` : ""}
     </section>`;
@@ -531,13 +525,12 @@ async function startPlanner() {
     if (!visibility.food || !foodDialog || !foodForm) return;
     const existing=id ? foods.find(f=>f.id===id) : null;
     if(id&&!existing)return;
-    foodEditing=existing ? {id,version:versions.get("food:"+id),created:existing.created} : null;
+    foodEditing=existing ? {id,version:versions.get("food:"+id),created:existing.created,calories:existing.calories??null} : null;
     foodForm.reset();
     foodPhotoTicket++;foodPhoto=existing?.photo&&validFoodPhoto(existing.photo)?existing.photo:null;foodPhotoLoading(false);showFoodPhoto();$("food-photo-status").textContent="";
     $("food-heading").textContent=existing?"Επεξεργασία φαγητού":"Νέα καταχώρηση φαγητού";
     $("food-meal").value=validMeal(existing?.meal)?existing.meal:validMeal(meal)?meal:"";
     $("food-name").value=existing?.name??"";
-    $("food-calories").value=existing?.calories??"";
     $("food-date").value=existing?.date??day;
     updateDateDisplay($("food-date"));
     $("delete-food").hidden=!existing;
@@ -546,16 +539,15 @@ async function startPlanner() {
   foodForm?.addEventListener("submit",async event=>{
     event.preventDefault();
     if(foodForm.dataset.saving||foodPhotoBusy)return;
-    const name=$("food-name").value.trim(),day=$("food-date").value,raw=$("food-calories").value;
-    const calories=raw===""?null:Number(raw);
+    const name=$("food-name").value.trim(),day=$("food-date").value;
     const meal=$("food-meal").value;
-    if(!name||!validMeal(meal)||!validDay(day)||calories!==null&&(!Number.isSafeInteger(calories)||calories<0||calories>100000)){
-      formError("food-error","Συμπλήρωσε κατηγορία, φαγητό και έγκυρη ημερομηνία. Οι θερμίδες είναι προαιρετικές.");return;
+    if(!name||!validMeal(meal)||!validDay(day)){
+      formError("food-error","Συμπλήρωσε κατηγορία, φαγητό και έγκυρη ημερομηνία.");return;
     }
     formError("food-error"); saving(foodForm,true);
     try{
       const id=foodEditing?.id??makeId(),now=Date.now();
-      await write("food",id,{id,name,meal,date:day,calories,created:foodEditing?.created??now,updated:now,...(foodPhoto?{photo:foodPhoto}:{})},foodEditing?.version??null);
+      await write("food",id,{id,name,meal,date:day,calories:foodEditing?.calories??null,created:foodEditing?.created??now,updated:now,...(foodPhoto?{photo:foodPhoto}:{})},foodEditing?.version??null);
       foodDialog.close();
       location.hash=(route.view==="calendar"?"calendar/":"food/")+day;
       render();say("Η καταχώρηση αποθηκεύτηκε στη συσκευή ✓");
