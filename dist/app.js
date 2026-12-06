@@ -340,7 +340,7 @@ async function startPlanner() {
         <label class="field"><span>${foodDay===today?"Σήμερα":dayFmt.format(parseDay(foodDay))}</span><input id="food-day" type="date" min="0001-01-01" max="9999-12-31" value="${foodDay}" aria-label="Ημερομηνία φαγητού"></label>
         <a class="icon-button" href="#food/${validDay(after)?after:foodDay}" aria-label="Επόμενη ημέρα">${icon("right")}</a></div>
         <div class="food-links"><a class="text-action" href="#food/${today}">Σήμερα</a>${visibility.calendar ? `<a class="text-action" href="#calendar/${foodDay}">${icon("calendar")} Στο ημερολόγιο</a>` : ""}</div>
-        ${weightCard(foodDay)}${foodList(foodDay)}</div>`;
+        ${weightCard(foodDay)}${foodList(foodDay)}${renderWeightStats()}</div>`;
   }
 
 
@@ -553,7 +553,6 @@ async function startPlanner() {
           <p class="account-hint">${icon("check")} Οι εγγραφές σου διατηρούνται όταν κρύβεις μια ενότητα. Οι ρυθμίσεις συγχρονίζονται στον λογαριασμό σου.</p>
         </section>
         <section class="account-panel account-stats"><div><strong>${books.length}</strong><small>Τετράδια</small></div><div><strong>${notes.length}</strong><small>Σημειώσεις</small></div>${visibility.food?`<div><strong>${foods.length}</strong><small>Γεύματα</small></div>`:""}</section>
-        ${visibility.food?renderWeightStats():""}
         <button type="button" class="account-logout" data-account-logout>${icon("logout")} Αποσύνδεση</button>
       </div>`;
   }
