@@ -34,7 +34,8 @@ export function validRecord(key, value) {
   const [type, id] = key.split(":");
   if (!value || value.id !== id) return false;
   if (type === "pref") return key === "pref:visibility" && Object.keys(value).length === 4 && ["calendar","food","miniCalendar"].every(k => typeof value[k] === "boolean");
-  if (type === "sweet") return Object.keys(value).length === 3 && typeof value.ate === "boolean" &&
+  if (type === "sweet") return Object.keys(value).every(k=>["id","ate","updated","description"].includes(k)) && typeof value.ate === "boolean" &&
+    (value.description === undefined || (typeof value.description === "string" && value.description.length <= 300 && (value.ate || value.description === ""))) &&
     !id.startsWith("0000") && Number.isFinite(Date.parse(id)) && new Date(id).toISOString().slice(0,10) === id && Number.isSafeInteger(value.updated);
   if (type === "weight") return Object.keys(value).length === 4 && value.date === id &&
     !id.startsWith("0000") && Number.isFinite(Date.parse(id)) && new Date(id).toISOString().slice(0,10) === id &&
