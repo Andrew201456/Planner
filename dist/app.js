@@ -267,7 +267,7 @@ async function startPlanner() {
     return n.kind === "list" ? "Λίστα" : n.text.split("\n")[0];
   }
 
-  function noteCard(n) {
+  function noteCard(n, calendarEvent = false) {
     const book = bookFor(n.bookId);
     const isList = n.kind === "list";
     const stamp = n.date ? `<span class="stamp">${icon("calendar")}${shortFmt.format(parseDay(n.date))}</span>` : "";
@@ -281,13 +281,15 @@ async function startPlanner() {
         `<li><label><input type="checkbox" data-check="${n.id}" data-index="${i}" ${item.done ? "checked" : ""}><span>${html(item.label)}</span></label></li>`
       ).join("")}</ul>`;
     }
-    return `<article class="note color-${book.color} ${isList ? "note-list-card" : "note-text-card"}" data-note-card="${n.id}">
+    const completed=n.completed===true;
+    const completion=calendarEvent&&n.date?`<label class="event-completion${completed?" is-complete":""}"><input type="checkbox" data-event-complete="${html(n.id)}" ${completed?"checked":""}><span>${completed?"Ολοκληρώθηκε":"Ολοκλήρωση συμβάντος"}</span></label>`:"";
+    return `<article class="note color-${book.color} ${isList ? "note-list-card" : "note-text-card"}${calendarEvent&&completed?" event-completed":""}" data-note-card="${n.id}">
       <div class="note-head"><span class="book-tag">${html(book.name)}</span><div class="note-meta"><span class="note-kind">${icon(isList ? "list" : "text")}${isList ? "Λίστα" : "Κείμενο"}</span>${stamp}</div></div>
-      <h3><button type="button" class="open-note" data-edit="${n.id}" aria-label="Επεξεργασία: ${html(titleOf(n))}"><span>${html(titleOf(n))}</span><span class="note-edit-icon">${icon("pencil")}</span></button></h3>${content}</article>`;
+      <h3><button type="button" class="open-note" data-edit="${n.id}" aria-label="Επεξεργασία: ${html(titleOf(n))}"><span>${html(titleOf(n))}</span><span class="note-edit-icon">${icon("pencil")}</span></button></h3>${content}${completion}</article>`;
   }
 
-  function noteList(list, emptyMessage) {
-    if (list.length) return `<div class="notes-list">${list.map(noteCard).join("")}</div>`;
+  function noteList(list, emptyMessage, calendarEvent=false) {
+    if (list.length) return `<div class="notes-list">${list.map(n=>noteCard(n,calendarEvent)).join("")}</div>`;
     return `<div class="empty">${icon("pages")}<p>${html(emptyMessage)}</p></div>`;
   }
 
@@ -301,6 +303,12 @@ async function startPlanner() {
     return localKey(date);
   }
 
+  function monthSummary(iso, sweetEntries, noteEntries){
+    const month=iso.slice(0,7);
+    const sweetDays=new Set([...sweetEntries].filter(s=>s.ate===true&&s.id.slice(0,7)===month).map(s=>s.id)).size;
+    const events=noteEntries.filter(n=>n.date&&n.date.slice(0,7)===month);
+    return {sweetDays,total:events.length,completed:events.filter(n=>n.completed===true).length};
+  }
   function calendarGrid(iso, mini = false) {
     const selected = parseDay(iso);
     const day = new Date(selected);
@@ -326,9 +334,9 @@ async function startPlanner() {
       const dots = [...new Set(list.map(n => bookFor(n.bookId).color))].slice(0, 3);
       const isToday = date === today;
       const classes = ["day", day.getMonth() !== selected.getMonth() ? "outside" : "", isToday ? "today" : "", !mini && date === iso ? "selected" : ""].filter(Boolean).join(" ");
-      const hasFood = foodDates.has(date);
-      const label = shortFmt.format(day) + (isToday ? ", σήμερα" : "") + (list.length ? `, ${list.length} ${list.length === 1 ? "σημείωση" : "σημειώσεις"}` : "") + (hasFood ? ", φαγητό" : "");
-      days.push(`<a class="${classes}" href="#calendar/${date}" aria-label="${label}" ${isToday ? 'aria-current="date"' : ""}>${day.getDate()}<span class="dots" aria-hidden="true">${dots.map(c => `<i class="color-${c}"></i>`).join("")}${hasFood ? '<i class="food-dot"></i>' : ""}</span></a>`);
+      const hasFood = foodDates.has(date), hadSweet=visibility.food&&sweets.get(date)?.ate===true, allDone=list.length>0&&list.every(n=>n.completed===true);
+      const label = shortFmt.format(day) + (isToday ? ", σήμερα" : "") + (list.length ? `, ${list.length} ${list.length === 1 ? "σημείωση" : "σημειώσεις"}` : "") + (hasFood ? ", φαγητό" : "") + (hadSweet?", γλυκό":"") + (allDone?", όλα τα συμβάντα ολοκληρώθηκαν":"");
+      days.push(`<a class="${classes}" href="#calendar/${date}" aria-label="${label}" ${isToday ? 'aria-current="date"' : ""}>${day.getDate()}${!mini&&allDone?`<span class="calendar-done-mark" aria-hidden="true">${icon("check")}</span>`:""}<span class="dots" aria-hidden="true">${dots.map(c => `<i class="color-${c}"></i>`).join("")}${hasFood ? '<i class="food-dot"></i>' : ""}${!mini&&hadSweet?'<i class="sweet-dot"></i>':""}</span></a>`);
     }
     function arrow(step) {
       const dir = step < 0 ? "left" : "right";
@@ -336,10 +344,15 @@ async function startPlanner() {
       const label = step < 0 ? "Προηγούμενος μήνας" : "Επόμενος μήνας";
       return validDay(target) ? `<a class="icon-button" href="#calendar/${target}" aria-label="${label}">${icon(dir)}</a>` : "";
     }
+    const summary=mini?null:monthSummary(iso,sweets.values(),notes);
+    const monthly=summary?`<div class="calendar-month-summary">
+      ${visibility.food?`<div class="calendar-month-stat sweets"><span>Ημέρες με γλυκό</span><strong>${summary.sweetDays}</strong><small>τον μήνα</small></div>`:""}
+      <div class="calendar-month-stat events"><span>Ολοκληρωμένα συμβάντα</span><strong>${summary.completed}<small> / ${summary.total}</small></strong><small>τον μήνα</small></div>
+    </div>`:"";
     return `<section class="calendar-panel" aria-label="Μηνιαίο ημερολόγιο">
       <div class="calendar-top"><h2>${monthFmt.format(selected)}</h2><div class="month-buttons">${arrow(-1)}${arrow(1)}</div></div>
       <div class="weekdays" aria-hidden="true">${["Δε", "Τρ", "Τε", "Πε", "Πα", "Σα", "Κυ"].map(d => `<span>${d}</span>`).join("")}</div>
-      <div class="days">${days.join("")}</div>${!mini && visibility.food ? '<p class="food-legend"><i></i> Καταγραφή φαγητού</p>' : ""}</section>`;
+      <div class="days">${days.join("")}</div>${!mini && visibility.food ? '<p class="food-legend"><i></i> Φαγητό <i class="sweet-legend-dot"></i> Γλυκό</p>' : ""}${monthly}</section>`;
   }
 
   function mealGroups(list){
@@ -366,12 +379,11 @@ async function startPlanner() {
     return `<section class="food-panel">
       <div class="section-head"><h2>${icon("food")} Τι τρώω</h2><button class="text-action" type="button" data-food-add="${day}">${icon("plus")} Προσθήκη</button></div>
       <div class="meal-groups">${groups.map(group=>{
-        const add = group.key ? `<button class="meal-add icon-button" type="button" data-food-add="${day}" data-food-meal="${group.key}" aria-label="Προσθήκη: ${group.title}">${icon("plus")}</button>` : "";
         const entries = group.entries.length
           ? `<ul class="food-list" role="list">${group.entries.map(foodEntry).join("")}</ul>`
           : '<p class="meal-empty">Δεν υπάρχει καταχώρηση.</p>';
         return `<section class="meal-group" data-meal-group="${group.key || "legacy"}">
-          <div class="meal-group-head"><div class="meal-heading"><span class="meal-heading-mark" aria-hidden="true"></span><h3 class="meal-group-title">${group.title}</h3>${group.entries.length?`<span class="meal-count" aria-label="${group.entries.length} καταχωρήσεις">${group.entries.length}</span>`:""}</div>${add}</div>
+          <div class="meal-group-head"><div class="meal-heading"><span class="meal-heading-mark" aria-hidden="true"></span><h3 class="meal-group-title">${group.title}</h3>${group.entries.length?`<span class="meal-count" aria-label="${group.entries.length} καταχωρήσεις">${group.entries.length}</span>`:""}</div></div>
           ${entries}
         </section>`;
       }).join("")}</div>
@@ -715,7 +727,7 @@ async function startPlanner() {
       page = `<div class="page-head"><h1>Ημερολόγιο</h1>${newNoteButton()}</div>
         <div class="calendar-layout">${calendarGrid(selectedDay)}
         <section><div class="section-head"><h2 class="selected-day-title">${dayFmt.format(parseDay(selectedDay))}</h2><a href="${todayUrl}" class="today-link">Σήμερα</a></div>
-        ${noteList(dated, "Δεν έχεις σημειώσεις για αυτή τη μέρα.")}
+        ${noteList(dated, "Δεν έχεις συμβάντα για αυτή τη μέρα.", true)}
         ${visibility.food ? sweetCard(selectedDay,today)+foodList(selectedDay,true) : ""}</section></div>`;
     } else if (route.view === "food") {
       page = renderFood(today);
@@ -808,7 +820,7 @@ async function startPlanner() {
       const id = editing?.note.id ?? makeId();
       const next = {
         id, title, kind, date, bookId: $("note-book").value, text: kind === "text" ? body : "",
-        items: kind === "list" ? checklistItems(body, editing?.note.items ?? []) : [], updated: Date.now()
+        items: kind === "list" ? checklistItems(body, editing?.note.items ?? []) : [], completed: Boolean(date && editing?.note.completed), updated: Date.now()
       };
       await write("note", id, next, editing?.original ?? null);
     } catch (error) { formError("note-error", error.message); return; }
@@ -915,6 +927,16 @@ async function startPlanner() {
       return;
     }
     if (box.id==="food-day") { if(validDay(box.value))location.hash="food/"+box.value; return; }
+    if(box.matches("[data-event-complete]")){
+      const n=notes.find(note=>note.id===box.dataset.eventComplete&&note.date);
+      if(!n)return;
+      const completed=box.checked;
+      box.disabled=true;
+      try{await write("note",n.id,{...n,completed,updated:Date.now()},versions.get("note:"+n.id)??null);}
+      catch(error){say(error.message);await loadData().catch(()=>{});}
+      finally{renderedMarkup="";render();[...main.querySelectorAll("[data-event-complete]")].find(el=>el.dataset.eventComplete===n.id)?.focus({preventScroll:true});}
+      return;
+    }
     if (!box.matches("[data-check]")) return;
     const n = notes.find(note => note.id === box.dataset.check);
     const index = Number(box.dataset.index);
