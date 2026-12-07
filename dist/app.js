@@ -65,7 +65,8 @@ async function startPlanner() {
 
   let books = [...presets];
   let notes = [], foods = [], weights = [];
-  let sweets = new Map(), sweetBusy = false;
+  let sweets = new Map(), sweetBusy = false, sweetEditing = null;
+  const sweetDialog=$("sweet-dialog"),sweetForm=$("sweet-form");
   let weightEditing=null, weightStatsOpen=false, weightRange="all";
   const weightDialog=$("weight-dialog"),weightForm=$("weight-form");
   let foodDay = localKey(new Date()), foodEditing = null;
@@ -397,10 +398,35 @@ async function startPlanner() {
     return `<section class="sweet-day-card" aria-label="Ημερήσια καταγραφή γλυκού">
       <div class="sweet-card-copy" aria-live="polite"><span>Σερί χωρίς γλυκό</span><strong>${count===null?"—":count} <small>${count===1?"μέρα":"μέρες"}</small></strong></div>
       <label class="sweet-check daily-sweet-check"><input type="checkbox" data-sweet-day="${day}" ${value?.ate?"checked":""} ${disabled?"disabled":""}> <span>Έφαγα γλυκό</span></label>
-      ${value?.ate&&value.description?`<span class="sweet-day-description">${html(value.description)}</span>`:""}
+      ${value?.ate?`<button type="button" class="sweet-detail-button" data-sweet-edit="${day}" ${disabled?"disabled":""} aria-label="Επεξεργασία γλυκού"><span>${html(value.description||"Προσθήκη γλυκού")}</span>${icon("pencil")}</button>`:""}
       ${count===null&&day<=today?`<button class="text-action sweet-start" type="button" data-sweet-start="${day}" ${disabled?"disabled":""}>Έναρξη μέτρησης</button>`:""}
     </section>`;
   }
+  function openSweetEditor(day){
+    if(sweetBusy||sweetDialog.open||!validDay(day)||day>localKey(new Date()))return;
+    const value=sweets.get(day);
+    sweetEditing={day,version:versions.get("sweet:"+day)??null};
+    sweetForm.reset();
+    $("sweet-date-label").textContent=shortFmt.format(parseDay(day));
+    $("sweet-name").value=value?.description||"";
+    formError("sweet-error");
+    sweetDialog.showModal();
+  }
+  sweetDialog.addEventListener("close",()=>{sweetEditing=null;});
+  sweetForm.addEventListener("submit",async event=>{
+    event.preventDefault();
+    if(!sweetEditing||sweetBusy||sweetForm.dataset.saving)return;
+    const {day,version}=sweetEditing;
+    const description=$("sweet-name").value.trim();
+    if(description.length>300){formError("sweet-error","Μέχρι 300 χαρακτήρες.");return;}
+    sweetBusy=true;formError("sweet-error");saving(sweetForm,true);
+    try{
+      await write("sweet",day,{id:day,ate:true,description,updated:Date.now()},version);
+      sweetDialog.close();
+      say("Το γλυκό καταχωρήθηκε ✓");
+    }catch(error){formError("sweet-error",error.message);await loadData().catch(()=>{});}
+    finally{sweetBusy=false;saving(sweetForm,false);renderedMarkup="";render();}
+  });
   async function saveSweet(day,ate){
     if(sweetBusy||!validDay(day)||day>localKey(new Date()))return;
     const value=sweets.get(day);
@@ -855,6 +881,7 @@ async function startPlanner() {
     else if (button.dataset.weightEdit) openWeightEditor(button.dataset.weightEdit);
     else if (button.hasAttribute("data-weight-stats")) {weightStatsOpen=!weightStatsOpen;render();if(weightStatsOpen)animateWeightChart();main.querySelector("[data-weight-stats]")?.focus({preventScroll:true});}
     else if (["30","90","all"].includes(button.dataset.weightRange)) {weightRange=button.dataset.weightRange;render();animateWeightChart();main.querySelector(`[data-weight-range="${weightRange}"]`)?.focus({preventScroll:true});}
+    else if (button.dataset.sweetEdit) openSweetEditor(button.dataset.sweetEdit);
     else if (button.dataset.sweetStart) saveSweet(button.dataset.sweetStart,false);
     else if (button.dataset.foodAdd) openFoodEditor(button.dataset.foodAdd,undefined,button.dataset.foodMeal||"");
     else if (button.dataset.foodEdit) openFoodEditor("",button.dataset.foodEdit);
@@ -868,7 +895,15 @@ async function startPlanner() {
 
   main.addEventListener("change", async event => {
     const box = event.target;
-    if (box.matches("[data-sweet-day]")) {await saveSweet(box.dataset.sweetDay,box.checked);return;}
+    if (box.matches("[data-sweet-day]")) {
+      const day=box.dataset.sweetDay;
+      if(box.checked){
+        // Commit the checkbox and description together; cancel leaves it unchanged.
+        box.checked=Boolean(sweets.get(day)?.ate);
+        openSweetEditor(day);
+      }else await saveSweet(day,false);
+      return;
+    }
     if (box.matches("[data-visibility]")) {
       const key=box.dataset.visibility;
       if(preferenceBusy||!["calendar","food","miniCalendar"].includes(key))return;
@@ -899,7 +934,7 @@ async function startPlanner() {
     const dialog=button.closest("dialog");
     if(!dialog.querySelector("form")?.dataset.saving)dialog.close();
   }));
-  for (const dialog of [noteDialog,foodDialog,bookDialog,weightDialog]) {
+  for (const dialog of [noteDialog,foodDialog,bookDialog,weightDialog,sweetDialog]) {
     dialog?.addEventListener("cancel",event=>{
       if(dialog.querySelector("form")?.dataset.saving)event.preventDefault();
     });
