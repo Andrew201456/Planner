@@ -352,7 +352,7 @@ async function startPlanner() {
     const hasPhoto=Boolean(entry.photo && validFoodPhoto(entry.photo));
     const media=hasPhoto
       ? `<span class="meal-entry-media"><img class="meal-entry-photo" src="${html(entry.photo)}" alt="" loading="lazy" decoding="async"></span>`
-      : '<span class="meal-entry-dot" aria-hidden="true"></span>';
+      : '';
     return `<li class="meal-entry${hasPhoto?" has-photo":""}">
       <button type="button" class="meal-entry-button" data-food-edit="${html(entry.id)}" aria-label="Επεξεργασία: ${name}">
         ${media}<strong class="meal-entry-name">${name}</strong><span class="meal-entry-edit" aria-hidden="true">${icon("pencil")}</span>
