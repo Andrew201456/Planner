@@ -1224,3 +1224,14 @@ dialog[open]{animation:planner-palette-sheet .38s cubic-bezier(.16,1,.3,1) both}
  .food-date-bar .icon-button{transition:none!important}
  .food-date-bar .icon-button:active{transform:none}
 }
+
+/* v43 — independent dessert editor and compact description on the daily card. */
+.sweet-detail-button{display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;min-width:0;min-height:44px;padding:7px 9px;border:1px solid var(--workspace-border);border-radius:11px;background:var(--surface-subtle);color:var(--overview-purple-ink);text-align:left;font-size:.79rem;line-height:1.4;font-weight:550;transition:background .18s,transform .2s var(--planner-motion)}
+.sweet-detail-button span{min-width:0;overflow-wrap:anywhere}
+.sweet-detail-button svg{width:15px;height:15px;flex:none}
+.sweet-detail-button:active:not(:disabled){transform:scale(.97)}
+.sweet-detail-button:focus-visible{outline-offset:2px}
+#sweet-dialog .sheet-actions .text-action{min-height:44px;padding:0 12px}
+#sweet-dialog .sheet-actions .primary{flex:1}
+@media(hover:hover) and (pointer:fine){.sweet-detail-button:hover:not(:disabled){background:var(--overview-purple)}}
+@media(prefers-reduced-motion:reduce){.sweet-detail-button{transition:none!important}.sweet-detail-button:active{transform:none}}
