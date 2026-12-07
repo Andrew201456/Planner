@@ -1259,3 +1259,22 @@ dialog[open]{animation:planner-palette-sheet .38s cubic-bezier(.16,1,.3,1) both}
 .event-completed .open-note>span:first-child{text-decoration:line-through;opacity:.72}
 @media(max-width:350px){.calendar-month-stat{padding:10px}.calendar-month-stat>span{font-size:.72rem}}
 @media(prefers-reduced-motion:reduce){.event-completion{transition:none!important}}
+
+/* v45 — tap the calendar's monthly completion count to see what remains. */
+button.calendar-month-stat.events{width:100%;text-align:left;cursor:pointer;transition:background .2s,transform .2s var(--planner-motion),box-shadow .2s}
+button.calendar-month-stat.events:active{transform:scale(.97)}
+.calendar-pending-hint{display:flex;align-items:center;justify-content:space-between;gap:5px;width:100%;margin-top:3px;overflow-wrap:anywhere}
+.calendar-pending-hint svg{width:14px;height:14px;flex:none}
+.pending-events-body{gap:12px}
+.pending-events-list{display:grid;gap:7px;list-style:none;padding:0;margin:0}
+.pending-event-row{display:grid;grid-template-columns:minmax(0,1fr) 20px;align-items:center;column-gap:9px;row-gap:4px;padding:10px 12px;min-height:56px;border:1px solid var(--workspace-border);border-radius:13px;background:var(--surface-subtle);color:var(--ink);text-decoration:none;transition:background .18s,transform .18s}
+.pending-event-date{grid-column:1;font-size:.73rem;font-weight:600;color:var(--muted)}
+.pending-event-row strong{grid-column:1;min-width:0;font-size:.88rem;font-weight:600;line-height:1.4;overflow-wrap:anywhere}
+.pending-event-row svg{grid-column:2;grid-row:1/3;width:17px;height:17px;color:var(--blue)}
+.pending-event-row:active{transform:scale(.98)}
+.pending-events-empty{padding:16px;border:1px solid var(--workspace-border);border-radius:13px;background:var(--surface-subtle)}
+.pending-events-empty strong{font-size:.92rem;color:var(--overview-green-ink)}
+.pending-events-empty p{margin:6px 0 0;font-size:.8rem;color:var(--muted);line-height:1.5}
+#pending-events-dialog .sheet-actions .primary{min-height:44px}
+@media(hover:hover) and (pointer:fine){button.calendar-month-stat.events:hover{box-shadow:var(--ui-shadow);transform:translateY(-1px)}.pending-event-row:hover{background:var(--hover-surface)}}
+@media(prefers-reduced-motion:reduce){button.calendar-month-stat.events,.pending-event-row{transition:none!important}button.calendar-month-stat.events:is(:hover,:active),.pending-event-row:active{transform:none}}
