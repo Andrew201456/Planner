@@ -347,8 +347,16 @@ async function startPlanner() {
     if(legacy.length)groups.push({key:"",title:"Χωρίς κατηγορία",entries:legacy});
     return groups;
   }
-  function foodEntry(f){
-    return `<li>${f.photo && validFoodPhoto(f.photo) ? `<img class="food-thumb" src="${html(f.photo)}" alt="Φωτογραφία: ${html(f.name)}" loading="lazy" decoding="async">` : '<span class="food-bullet"></span>'}<div><strong>${html(f.name)}</strong></div><button type="button" class="icon-button" data-food-edit="${f.id}" aria-label="Επεξεργασία: ${html(f.name)}">${icon("pencil")}</button></li>`;
+  function foodEntry(entry){
+    const name = html(entry.name);
+    const photo = entry.photo && validFoodPhoto(entry.photo)
+      ? `<img class="meal-entry-photo" src="${html(entry.photo)}" alt="Φωτογραφία: ${name}" loading="lazy" decoding="async">`
+      : icon("food", "meal-entry-placeholder");
+    return `<li class="meal-entry">
+      <span class="meal-entry-media">${photo}</span>
+      <strong class="meal-entry-name">${name}</strong>
+      <button type="button" class="icon-button meal-entry-edit" data-food-edit="${html(entry.id)}" aria-label="Επεξεργασία: ${name}">${icon("pencil")}</button>
+    </li>`;
   }
   function foodList(day, compact = false) {
     const list = foods.filter(f=>f.date===day);
@@ -356,7 +364,14 @@ async function startPlanner() {
     return `<section class="food-panel">
       <div class="section-head"><h2>${icon("food")} Τι τρώω</h2><button class="text-action" type="button" data-food-add="${day}">${icon("plus")} Προσθήκη</button></div>
       <div class="meal-groups">${groups.map(group=>{
-        return `<section class="meal-group" data-meal-group="${group.key||"legacy"}"><div class="meal-group-head"><div class="meal-group-label"><h3>${group.title}</h3></div>${group.key?`<button class="meal-add icon-button" type="button" data-food-add="${day}" data-food-meal="${group.key}" aria-label="Προσθήκη: ${group.title}">${icon("plus")}</button>`:""}</div>${group.entries.length?`<ul class="food-list">${group.entries.map(foodEntry).join("")}</ul>`:'<p class="meal-empty">Δεν υπάρχει καταχώρηση.</p>'}</section>`;
+        const add = group.key ? `<button class="meal-add icon-button" type="button" data-food-add="${day}" data-food-meal="${group.key}" aria-label="Προσθήκη: ${group.title}">${icon("plus")}</button>` : "";
+        const entries = group.entries.length
+          ? `<ul class="food-list" role="list">${group.entries.map(foodEntry).join("")}</ul>`
+          : '<p class="meal-empty">Δεν υπάρχει καταχώρηση.</p>';
+        return `<section class="meal-group" data-meal-group="${group.key || "legacy"}">
+          <div class="meal-group-head"><h3 class="meal-group-title">${group.title}</h3>${add}</div>
+          ${entries}
+        </section>`;
       }).join("")}</div>
       ${compact ? `<a class="text-action" href="#food/${day}">Άνοιγμα ημερολογίου φαγητού ${icon("arrow")}</a>` : ""}
     </section>`;
@@ -581,6 +596,17 @@ async function startPlanner() {
       sectionMotions.push(node.animate([{opacity:.25,transform:"translate3d(0,15px,0) scale(.975)"},{opacity:1,transform:"translate3d(0,0,0) scale(1)"}],{duration:380,delay:Math.min(index*step,200),easing:"cubic-bezier(.16,1,.3,1)",fill:"backwards"}));
     }
   }
+  function animateMealEntries(){
+    if (reducedMotion()) return;
+    const entries = [...main.querySelectorAll(".meal-entry")].slice(0, 8);
+    for (const [index, entry] of entries.entries()) {
+      if (typeof entry.animate !== "function") continue;
+      sectionMotions.push(entry.animate([
+        {opacity:.68, transform:"translateY(5px)"},
+        {opacity:1, transform:"translateY(0)"}
+      ], {duration:260, delay:index * 22, easing:"cubic-bezier(.16,1,.3,1)", fill:"backwards"}));
+    }
+  }
   const reducedMotion = () => window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches === true;
   function animateNavigation(viewKey, tabIndex, dayKey="") {
     const nav = $("glass-nav") || document.querySelector(".main-nav");
@@ -595,10 +621,12 @@ async function startPlanner() {
           { opacity: 1, transform: "translate3d(0,0,0)" }
         ],{ duration: 340, easing: "cubic-bezier(.16,1,.3,1)" });
       }
-      animateSections(".book-cover,.note,.calendar-panel,.food-date-bar,.food-day-overview,.meal-group,.weight-stats-panel,.account-profile,.account-panel",10,32);
+      animateSections(".book-cover,.note,.calendar-panel,.food-date-bar,.food-day-overview,.weight-stats-panel,.account-profile,.account-panel",10,32);
+      if (dayKey) animateMealEntries();
       renderedView = viewKey;
     } else if(dayKey && renderedDayKey!==dayKey){
-      animateSections(".food-day-overview,.meal-group,.calendar-layout>section:not(.calendar-panel)",6,30);
+      animateSections(".food-day-overview,.calendar-layout>section:not(.calendar-panel)",6,30);
+      animateMealEntries();
     }
     renderedDayKey=dayKey;
     if (previousTab >= 0 && previousTab !== tabIndex) {

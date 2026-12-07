@@ -926,18 +926,8 @@ dialog::backdrop{background:rgba(9,17,31,.46)}
 .food-day-overview .sweet-day-card{gap:5px}
 .food-day-overview .sweet-day-description{overflow-wrap:anywhere;max-width:100%}
 .meal-groups{display:grid;gap:12px;margin-top:14px}
-.meal-group{padding:10px 11px;border:1px solid var(--workspace-border);border-radius:16px;background:var(--surface-subtle);min-width:0}
-.meal-group-head{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:38px}
-.meal-group-label{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap;min-width:0}
-.meal-group-label h3{font-size:.92rem;font-weight:700;color:var(--ink);letter-spacing:-.02em}
-.meal-group-label small{font-size:.72rem;color:var(--muted)}
-.meal-group .meal-add{border:1px solid var(--workspace-border);background:var(--surface);color:var(--blue);border-radius:11px;width:40px;height:40px;flex:none}
-.meal-group .meal-add svg{width:18px;height:18px}
-.meal-group .food-list{margin-top:7px;gap:6px}
-.meal-group .food-list li,.meal-group .food-list li+li{background:var(--surface);padding:9px}
-.meal-empty{color:var(--muted);font-size:.76rem;padding:3px 0 4px}
 #food-meal{width:100%;min-width:0;max-width:100%}
-@media(max-width:350px){.daily-sweet-check{font-size:.73rem;gap:5px}.meal-group{padding:8px}}
+@media(max-width:350px){.daily-sweet-check{font-size:.73rem;gap:5px}}
 
 /* v33 — animated forest-green backdrop in dark mode only. */
 :root[data-theme="dark"]{
@@ -960,7 +950,6 @@ dialog::backdrop{background:rgba(9,17,31,.46)}
 }
 /* No calorie UI; keep the meal groups compact. */
 .food-panel .meal-groups{margin-top:5px}
-.meal-group .food-list li>div{display:flex;align-items:center;min-height:32px}
 
 /* v36 — Evergreen / Dark Walnut / Icy Aqua / Soft Linen / Tuscan Sun.
    Shared palette, with contrast-adjusted surface tints for each appearance. */
@@ -1086,8 +1075,7 @@ dialog[open]{animation:planner-palette-sheet .38s cubic-bezier(.16,1,.3,1) both}
  .primary,.meal-add,.weight-edit-button,.account-logout,.food-photo-button,.weight-ranges button,.main-nav.glass-nav::before,.note-progress progress::-webkit-progress-value,.note-progress progress::-moz-progress-bar{transition:none!important}
 }
 
-/* v38 — stable meal category colors, not alternating by item position.
-   Group and all of its entries inherit one palette, in both appearances. */
+/* Meal groups and their entry cards share one palette in each appearance. */
 .meal-group[data-meal-group="breakfast"]{--meal-bg:#e1edd8;--meal-row:#f0f7e9;--meal-edge:#70955f;--meal-accent:#31582a}
 :root[data-theme="dark"] .meal-group[data-meal-group="breakfast"]{--meal-bg:#183b22;--meal-row:#254c2d;--meal-edge:#80ab72;--meal-accent:#d9f5d6}
 .meal-group[data-meal-group="lunch"]{--meal-bg:#eed7c4;--meal-row:#f8eadd;--meal-edge:#b77e53;--meal-accent:#6f2c00}
@@ -1098,33 +1086,110 @@ dialog[open]{animation:planner-palette-sheet .38s cubic-bezier(.16,1,.3,1) both}
 :root[data-theme="dark"] .meal-group[data-meal-group="dinner"]{--meal-bg:#453914;--meal-row:#57491c;--meal-edge:#d6b34d;--meal-accent:#ffe6a3}
 .meal-group[data-meal-group="legacy"]{--meal-bg:#e7e7dc;--meal-row:#f4f4ec;--meal-edge:#a8aa8d;--meal-accent:#596044}
 :root[data-theme="dark"] .meal-group[data-meal-group="legacy"]{--meal-bg:#35392f;--meal-row:#44483b;--meal-edge:#b6b99b;--meal-accent:#f4f4ec}
-.meal-group[data-meal-group]{
- background:linear-gradient(135deg,var(--planner-card-top),transparent 65%),var(--meal-bg,var(--surface-subtle));
- border:1px solid var(--meal-edge,var(--rule));border-left:4px solid var(--meal-edge,var(--rule));
- border-radius:17px;box-shadow:var(--ui-shadow);
- transition:box-shadow .25s ease,transform .24s var(--planner-motion);
+.meal-group{
+ padding:10px;
+ min-width:0;
+ background:linear-gradient(145deg,var(--planner-card-top),transparent 64%),var(--meal-bg);
+ border:1px solid var(--meal-edge);
+ border-radius:18px;
 }
-.meal-group[data-meal-group] .meal-group-label h3{color:var(--meal-accent);font-size:1rem}
-.meal-group[data-meal-group] .meal-empty{color:var(--meal-accent);opacity:.88}
-.meal-group .food-list{gap:7px}
-.meal-group[data-meal-group] .food-list>li,.meal-group[data-meal-group] .food-list>li+li{
- background:var(--meal-row,var(--surface));border:1px solid var(--meal-edge,var(--rule));color:var(--ink);
- border-radius:12px;min-height:60px;box-shadow:inset 0 1px 0 var(--tile-sheen);
- transition:transform .23s var(--planner-motion),box-shadow .23s ease,border-color .2s ease;
+.meal-group-head{
+ display:flex;
+ align-items:center;
+ justify-content:space-between;
+ gap:8px;
+ min-height:44px;
+ padding-inline:4px 0;
 }
-.meal-group[data-meal-group] .food-bullet{background:var(--meal-accent)}
-.meal-group[data-meal-group] .food-thumb{border-color:var(--meal-edge)}
-.meal-group[data-meal-group] :is(.meal-add,.food-list .icon-button){
- background:var(--meal-row);color:var(--meal-accent);border:1px solid var(--meal-edge);
- box-shadow:inset 0 1px 0 var(--tile-sheen);transition:transform .2s var(--planner-motion),background .2s,color .2s;
+.meal-group-title{
+ color:var(--meal-accent);
+ font-size:clamp(.93rem,2.4vw,1.08rem);
+ font-weight:750;
+ line-height:1.3;
 }
-.meal-group[data-meal-group] :is(.meal-add,.food-list .icon-button):active{transform:scale(.92)}
+.meal-empty{
+ padding:0 4px 5px;
+ color:var(--meal-accent);
+ font-size:.78rem;
+ line-height:1.5;
+}
+.meal-group .food-list{gap:7px;margin:6px 0 0}
+.meal-group .food-list > .meal-entry{
+ display:grid;
+ grid-template-columns:clamp(48px,14vw,66px) minmax(0,1fr) 44px;
+ align-items:center;
+ gap:clamp(7px,2.25vw,14px);
+ min-height:60px;
+ padding:6px 7px 6px 9px;
+ border:1px solid var(--meal-edge);
+ border-radius:14px;
+ background:linear-gradient(120deg,var(--tile-sheen),transparent 55%),var(--meal-row);
+ box-shadow:inset 3px 0 var(--meal-edge),0 2px 6px #0000000e;
+ color:var(--ink);
+ transition:border-color .2s ease,box-shadow .2s ease;
+}
+.meal-entry-media{
+ position:relative;
+ display:grid;
+ place-items:center;
+ height:clamp(46px,13vw,56px);
+ min-width:0;
+ overflow:hidden;
+ border:1px solid var(--meal-edge);
+ border-radius:9px;
+ background:var(--meal-bg);
+ color:var(--meal-accent);
+}
+.meal-entry-photo{
+ position:absolute;
+ inset:0;
+ width:100%;
+ height:100%;
+ object-fit:cover;
+ transition:transform .28s var(--planner-motion);
+}
+.meal-entry-placeholder{width:20px;height:20px}
+.meal-entry-name{
+ font-family:var(--sans);
+ font-size:clamp(.94rem,2.7vw,1.06rem);
+ font-weight:700;
+ letter-spacing:-.012em;
+ line-height:1.36;
+ overflow-wrap:anywhere;
+}
+.meal-group :is(.meal-add,.food-list .meal-entry-edit){
+ width:44px;
+ height:44px;
+ min-width:44px;
+ min-height:44px;
+ flex:none;
+ padding:0;
+ border:1px solid var(--meal-edge);
+ border-radius:12px;
+ background:var(--meal-row);
+ color:var(--meal-accent);
+ box-shadow:inset 0 1px 0 var(--tile-sheen);
+ transition:transform .18s var(--planner-motion),background-color .18s,color .18s;
+}
+.meal-group :is(.meal-add,.meal-entry-edit) svg{width:17px;height:17px}
+.meal-group :is(.meal-add,.meal-entry-edit):focus-visible{
+ outline-color:var(--meal-accent);
+ outline-offset:2px;
+}
+.meal-group .meal-entry:focus-within{border-color:var(--meal-accent)}
+.meal-group :is(.meal-add,.meal-entry-edit):active{transform:scale(.94)}
 @media(hover:hover) and (pointer:fine){
- .meal-group[data-meal-group]:hover{box-shadow:var(--ui-deep-shadow)}
- .meal-group[data-meal-group] .food-list>li:hover{border-color:var(--meal-accent);transform:translateY(-1px);box-shadow:0 6px 16px #00000020}
- .meal-group[data-meal-group] :is(.meal-add,.food-list .icon-button):hover{background:var(--meal-accent);color:var(--meal-bg)}
+ .meal-group .food-list > .meal-entry:hover{
+  border-color:var(--meal-accent);
+  box-shadow:inset 3px 0 var(--meal-accent),0 4px 12px #0000001c;
+ }
+ .meal-entry:hover .meal-entry-photo{transform:scale(1.05)}
+ .meal-group :is(.meal-add,.meal-entry-edit):hover{background:var(--meal-accent);color:var(--meal-row)}
+}
+@media(max-width:350px){
+ .meal-group{padding:7px}
 }
 @media(prefers-reduced-motion:reduce){
- .meal-group[data-meal-group],.meal-group[data-meal-group] .food-list>li,.meal-group[data-meal-group] :is(.meal-add,.food-list .icon-button){transition:none!important}
- .meal-group[data-meal-group] .food-list>li:hover,.meal-group[data-meal-group] :is(.meal-add,.food-list .icon-button):active{transform:none}
+ .meal-group .food-list > .meal-entry,.meal-entry-photo,.meal-group :is(.meal-add,.meal-entry-edit){transition:none}
+ .meal-entry:hover .meal-entry-photo,.meal-group :is(.meal-add,.meal-entry-edit):is(:hover,:active){transform:none}
 }
