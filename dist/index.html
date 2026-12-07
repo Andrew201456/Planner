@@ -142,6 +142,16 @@
       <div class="sheet-actions"><button type="button" class="delete-button" id="delete-food" hidden><svg aria-hidden="true"><use href="./icons.svg#trash"/></svg>Διαγραφή</button><button type="submit" class="primary">Αποθήκευση</button></div>
     </form>
   </dialog>
+  <dialog id="pending-events-dialog" aria-labelledby="pending-events-heading">
+    <form method="dialog">
+      <div class="sheet-head"><h2 id="pending-events-heading">Εκκρεμή συμβάντα</h2><button class="icon-button" type="button" data-close aria-label="Κλείσιμο"><svg aria-hidden="true"><use href="./icons.svg#close"/></svg></button></div>
+      <div class="sheet-body pending-events-body">
+        <p id="pending-events-month" class="weight-date-label"></p>
+        <div id="pending-events-list"></div>
+      </div>
+      <div class="sheet-actions"><button type="button" class="primary" data-close>Κλείσιμο</button></div>
+    </form>
+  </dialog>
   <dialog id="sweet-dialog" aria-labelledby="sweet-heading">
     <form id="sweet-form">
       <div class="sheet-head"><h2 id="sweet-heading">Τι γλυκό έφαγες;</h2><button class="icon-button" type="button" data-close aria-label="Κλείσιμο"><svg aria-hidden="true"><use href="./icons.svg#close"/></svg></button></div>
