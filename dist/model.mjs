@@ -51,7 +51,8 @@ export function validRecord(key, value) {
     (value.calories === null || Number.isSafeInteger(value.calories) && value.calories >= 0 && value.calories <= 100000) &&
     Number.isSafeInteger(value.created) && Number.isSafeInteger(value.updated) && validFoodPhoto(value.photo) &&
     (value.meal === undefined || validMeal(value.meal));
-  const { title, text, kind, items, date, bookId, updated } = value;
+  const { title, text, kind, items, date, bookId, updated, completed } = value;
+  if (completed !== undefined && typeof completed !== "boolean") return false;
   if (typeof title !== "string" || title.length > 160 || typeof text !== "string" || text.length > 20000 ||
       !["text", "list"].includes(kind) || !Array.isArray(items) || items.length > 10000 ||
       typeof bookId !== "string" || (bookId !== "" && !validKey("book:" + bookId)) ||
