@@ -1146,3 +1146,81 @@ dialog[open]{animation:planner-palette-sheet .38s cubic-bezier(.16,1,.3,1) both}
  .meal-entry-button,.meal-entry-photo,.meal-entry-edit,.meal-group .meal-add{transition:none!important}
  .meal-entry-button:active,.meal-entry-button:hover .meal-entry-edit,.meal-entry-button:hover .meal-entry-photo,.meal-group .meal-add:active{transform:none}
 }
+
+/* v42 — Evergreen aurora. Two moving gradient layers, no per-frame
+   blur/filter or layout animation. Keep the original evergreen base. */
+:root[data-theme="dark"]{
+ --aurora-forest:rgba(55,142,40,.90);
+ --aurora-jade:rgba(19,116,88,.78);
+ --aurora-lime:rgba(126,161,42,.68);
+ --aurora-gold:rgba(245,203,92,.29);
+ --aurora-aqua:rgba(150,255,225,.24);
+}
+:root[data-theme="dark"] .ambient-background{
+ background:#081f04;
+}
+:root[data-theme="dark"] .ambient-background::before{
+ inset:-24%;transform-origin:50% 50%;
+ background:
+  radial-gradient(ellipse at 29% 30%,var(--aurora-forest) 0%,transparent 42%),
+  radial-gradient(ellipse at 74% 69%,var(--aurora-jade) 0%,transparent 46%),
+  radial-gradient(ellipse at 69% 18%,var(--aurora-lime) 0%,transparent 40%);
+ animation:planner-aurora-flow 10s ease-in-out infinite alternate;
+}
+:root[data-theme="dark"] .ambient-background::after{
+ inset:-24%;transform-origin:50% 50%;
+ background:
+  radial-gradient(ellipse at 21% 74%,var(--aurora-gold) 0%,transparent 37%),
+  radial-gradient(ellipse at 76% 34%,var(--aurora-aqua) 0%,transparent 42%),
+  radial-gradient(ellipse at 48% 42%,rgba(6,42,18,.48) 0%,transparent 50%);
+ animation:planner-aurora-wave 14s ease-in-out infinite alternate;
+}
+@keyframes planner-aurora-flow{
+ 0%{transform:translate3d(-17%,-10%,0) scale(1.02) rotate(-8deg);opacity:.80}
+ 45%{transform:translate3d(9%,13%,0) scale(1.15) rotate(5deg);opacity:1}
+ 100%{transform:translate3d(16%,-8%,0) scale(1.06) rotate(10deg);opacity:.94}
+}
+@keyframes planner-aurora-wave{
+ 0%{transform:translate3d(15%,9%,0) scale(1.08) rotate(9deg);opacity:.85}
+ 50%{transform:translate3d(-12%,-10%,0) scale(1.12) rotate(-5deg);opacity:.96}
+ 100%{transform:translate3d(7%,-15%,0) scale(1.04) rotate(-10deg);opacity:.78}
+}
+/* Small UI refinements: preserve the compact outlined meal cards,
+   improve controls, align the food column and leave room for the dock. */
+.food-layout{width:100%;margin-inline:auto}
+.food-page-head{width:100%}
+.food-date-bar{box-shadow:0 3px 12px #00000014}
+.food-date-bar .icon-button{transition:transform .19s var(--planner-motion),background .18s}
+.food-date-bar .icon-button:active{transform:scale(.94)}
+.food-day-overview .weight-day-card,.food-day-overview .sweet-day-card{position:relative;overflow-wrap:anywhere}
+.food-day-overview .weight-edit-button{min-height:44px}
+.food-panel .section-head{gap:8px}
+.food-panel .section-head .text-action{min-height:44px;white-space:nowrap}
+.meal-heading{align-items:center}
+.meal-group .meal-add{border:1px solid var(--meal-edge);border-color:color-mix(in srgb,var(--meal-edge) 35%,transparent)}
+.meal-entry-button{box-shadow:inset 0 1px 0 var(--tile-sheen)}
+.meal-entry-button .meal-entry-edit{opacity:.86}
+.weight-stats-toggle{gap:10px}
+.weight-stats-toggle>span:first-child{min-width:0;overflow-wrap:anywhere}
+:root[data-theme="dark"] .weight-stats-panel{background:linear-gradient(145deg,#203b23,#152b17)}
+:root[data-theme="dark"] .app-header{--header-glass:rgba(8,31,4,.78)}
+@media(max-width:730px){
+ html{scroll-padding-bottom:calc(118px + env(safe-area-inset-bottom,0px))}
+ main{padding-bottom:calc(126px + env(safe-area-inset-bottom,0px))}
+ .main-nav.glass-nav{--glass-pad:5px;border-radius:26px}
+ .main-nav.glass-nav::before,.main-nav.glass-nav a{border-radius:21px}
+ .main-nav.glass-nav a{min-height:51px;gap:3px;padding-block:6px 5px}
+ .main-nav.glass-nav a svg{width:21px;height:21px}
+ .toast{bottom:calc(92px + env(safe-area-inset-bottom,0px))}
+ .food-day-overview .weight-day-card,.food-day-overview .sweet-day-card{padding:11px 12px;gap:7px}
+}
+@media(max-width:350px){
+ .food-day-overview .weight-day-card,.food-day-overview .sweet-day-card{padding:10px}
+ .main-nav.glass-nav a{font-size:.64rem}
+}
+/* Respect the system accessibility motion preference even in the dark theme. */
+@media(prefers-reduced-motion:reduce){
+ :root[data-theme="dark"] .ambient-background::before,:root[data-theme="dark"] .ambient-background::after{animation:none!important;transform:none;opacity:.85}
+ .food-date-bar .icon-button{transition:none!important}
+ .food-date-bar .icon-button:active{transform:none}
+}
