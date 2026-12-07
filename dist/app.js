@@ -348,14 +348,15 @@ async function startPlanner() {
     return groups;
   }
   function foodEntry(entry){
-    const name = html(entry.name);
-    const photo = entry.photo && validFoodPhoto(entry.photo)
-      ? `<img class="meal-entry-photo" src="${html(entry.photo)}" alt="Φωτογραφία: ${name}" loading="lazy" decoding="async">`
-      : icon("food", "meal-entry-placeholder");
-    return `<li class="meal-entry">
-      <span class="meal-entry-media">${photo}</span>
-      <strong class="meal-entry-name">${name}</strong>
-      <button type="button" class="icon-button meal-entry-edit" data-food-edit="${html(entry.id)}" aria-label="Επεξεργασία: ${name}">${icon("pencil")}</button>
+    const name=html(entry.name);
+    const hasPhoto=Boolean(entry.photo && validFoodPhoto(entry.photo));
+    const media=hasPhoto
+      ? `<span class="meal-entry-media"><img class="meal-entry-photo" src="${html(entry.photo)}" alt="" loading="lazy" decoding="async"></span>`
+      : '<span class="meal-entry-dot" aria-hidden="true"></span>';
+    return `<li class="meal-entry${hasPhoto?" has-photo":""}">
+      <button type="button" class="meal-entry-button" data-food-edit="${html(entry.id)}" aria-label="Επεξεργασία: ${name}">
+        ${media}<strong class="meal-entry-name">${name}</strong><span class="meal-entry-edit" aria-hidden="true">${icon("pencil")}</span>
+      </button>
     </li>`;
   }
   function foodList(day, compact = false) {
@@ -369,7 +370,7 @@ async function startPlanner() {
           ? `<ul class="food-list" role="list">${group.entries.map(foodEntry).join("")}</ul>`
           : '<p class="meal-empty">Δεν υπάρχει καταχώρηση.</p>';
         return `<section class="meal-group" data-meal-group="${group.key || "legacy"}">
-          <div class="meal-group-head"><h3 class="meal-group-title">${group.title}</h3>${add}</div>
+          <div class="meal-group-head"><div class="meal-heading"><span class="meal-heading-mark" aria-hidden="true"></span><h3 class="meal-group-title">${group.title}</h3>${group.entries.length?`<span class="meal-count" aria-label="${group.entries.length} καταχωρήσεις">${group.entries.length}</span>`:""}</div>${add}</div>
           ${entries}
         </section>`;
       }).join("")}</div>
