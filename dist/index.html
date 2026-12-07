@@ -142,6 +142,17 @@
       <div class="sheet-actions"><button type="button" class="delete-button" id="delete-food" hidden><svg aria-hidden="true"><use href="./icons.svg#trash"/></svg>Διαγραφή</button><button type="submit" class="primary">Αποθήκευση</button></div>
     </form>
   </dialog>
+  <dialog id="sweet-dialog" aria-labelledby="sweet-heading">
+    <form id="sweet-form">
+      <div class="sheet-head"><h2 id="sweet-heading">Τι γλυκό έφαγες;</h2><button class="icon-button" type="button" data-close aria-label="Κλείσιμο"><svg aria-hidden="true"><use href="./icons.svg#close"/></svg></button></div>
+      <div class="sheet-body">
+        <p id="sweet-date-label" class="weight-date-label"></p>
+        <label class="field">Γλυκό<input id="sweet-name" type="text" maxlength="300" placeholder="π.χ. Σοκολάτα, παγωτό" autocomplete="off"></label>
+        <p class="form-error" id="sweet-error" role="alert" hidden></p>
+      </div>
+      <div class="sheet-actions"><button type="button" class="text-action" data-close>Ακύρωση</button><button type="submit" class="primary">Αποθήκευση</button></div>
+    </form>
+  </dialog>
   <dialog id="weight-dialog" aria-labelledby="weight-heading">
     <form id="weight-form">
       <div class="sheet-head"><h2 id="weight-heading">Καταγραφή βάρους</h2><button class="icon-button" type="button" data-close aria-label="Κλείσιμο"><svg aria-hidden="true"><use href="./icons.svg#close"/></svg></button></div>
