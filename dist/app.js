@@ -67,6 +67,8 @@ async function startPlanner() {
   let notes = [], foods = [], weights = [];
   let sweets = new Map(), sweetBusy = false, sweetEditing = null;
   const sweetDialog=$("sweet-dialog"),sweetForm=$("sweet-form");
+  const pendingEventsDialog=$("pending-events-dialog");
+  let pendingEventsDay="",pendingEventsMarkup="";
   let weightEditing=null, weightStatsOpen=false, weightRange="all";
   const weightDialog=$("weight-dialog"),weightForm=$("weight-form");
   let foodDay = localKey(new Date()), foodEditing = null;
@@ -303,6 +305,33 @@ async function startPlanner() {
     return localKey(date);
   }
 
+  function pendingMonthEvents(iso, noteEntries){
+    const month=iso.slice(0,7);
+    return noteEntries.filter(n=>n.date&&n.date.slice(0,7)===month&&n.completed!==true)
+      .sort((a,b)=>a.date.localeCompare(b.date)||a.id.localeCompare(b.id));
+  }
+  function refreshPendingEvents(){
+    if(!pendingEventsDay)return;
+    const pending=pendingMonthEvents(pendingEventsDay,notes);
+    const month=monthFmt.format(parseDay(pendingEventsDay));
+    $("pending-events-month").textContent=month+" · "+pending.length+(pending.length===1?" εκκρεμότητα":" εκκρεμότητες");
+    const markup=pending.length?`<ul class="pending-events-list">${pending.map(n=>`<li><a class="pending-event-row" href="#calendar/${html(n.date)}" data-pending-event-link><span class="pending-event-date">${html(shortFmt.format(parseDay(n.date)))}</span><strong>${html(titleOf(n))}</strong>${icon("right")}</a></li>`).join("")}</ul>`:
+      '<div class="pending-events-empty"><strong>Δεν έχεις εκκρεμή συμβάντα.</strong><p>Όλα τα συμβάντα του μήνα είναι ολοκληρωμένα ή δεν υπάρχουν καταχωρήσεις.</p></div>';
+    if(markup!==pendingEventsMarkup){
+      $("pending-events-list").innerHTML=markup;
+      pendingEventsMarkup=markup;
+    }
+  }
+  function openPendingEvents(day){
+    if(!validDay(day)||pendingEventsDialog.open)return;
+    pendingEventsDay=day;
+    refreshPendingEvents();
+    pendingEventsDialog.showModal();
+  }
+  pendingEventsDialog.addEventListener("click",event=>{
+    if(event.target.closest("[data-pending-event-link]"))pendingEventsDialog.close();
+  });
+  pendingEventsDialog.addEventListener("close",()=>{pendingEventsDay="";});
   function monthSummary(iso, sweetEntries, noteEntries){
     const month=iso.slice(0,7);
     const sweetDays=new Set([...sweetEntries].filter(s=>s.ate===true&&s.id.slice(0,7)===month).map(s=>s.id)).size;
@@ -347,7 +376,7 @@ async function startPlanner() {
     const summary=mini?null:monthSummary(iso,sweets.values(),notes);
     const monthly=summary?`<div class="calendar-month-summary">
       ${visibility.food?`<div class="calendar-month-stat sweets"><span>Ημέρες με γλυκό</span><strong>${summary.sweetDays}</strong><small>τον μήνα</small></div>`:""}
-      <div class="calendar-month-stat events"><span>Ολοκληρωμένα συμβάντα</span><strong>${summary.completed}<small> / ${summary.total}</small></strong><small>τον μήνα</small></div>
+      <button type="button" class="calendar-month-stat events" data-pending-events="${iso}" aria-haspopup="dialog" aria-label="Ολοκληρωμένα συμβάντα ${summary.completed} από ${summary.total}. Προβολή ${summary.total-summary.completed} εκκρεμών συμβάντων"><span>Ολοκληρωμένα συμβάντα</span><strong>${summary.completed}<small> / ${summary.total}</small></strong><small class="calendar-pending-hint">${summary.total-summary.completed} ${summary.total-summary.completed===1?"εκκρεμότητα":"εκκρεμότητες"} ${icon("right")}</small></button>
     </div>`:"";
     return `<section class="calendar-panel" aria-label="Μηνιαίο ημερολόγιο">
       <div class="calendar-top"><h2>${monthFmt.format(selected)}</h2><div class="month-buttons">${arrow(-1)}${arrow(1)}</div></div>
@@ -751,6 +780,7 @@ async function startPlanner() {
       main.innerHTML = markup;
       renderedMarkup = markup;
     }
+    if(pendingEventsDialog.open)refreshPendingEvents();
     document.title = (route.view === "book" ? route.book.name : route.view === "calendar" ? "Ημερολόγιο" : route.view === "food" ? "Τι τρώω" : route.view === "account" ? "Account" : "Σημειώσεις") + " · Planner";
     const viewKey = route.view === "book" ? "book:"+route.book.id : route.view;
     animateNavigation(viewKey, tabs.indexOf(activeTab),route.view==="food"?foodDay:route.view==="calendar"?selectedDay:"");
@@ -890,6 +920,7 @@ async function startPlanner() {
     const button = event.target.closest("button");
     if (!button) return;
     if (button.hasAttribute("data-account-logout")) { signOut(); location.reload(); }
+    else if (button.dataset.pendingEvents) openPendingEvents(button.dataset.pendingEvents);
     else if (button.dataset.weightEdit) openWeightEditor(button.dataset.weightEdit);
     else if (button.hasAttribute("data-weight-stats")) {weightStatsOpen=!weightStatsOpen;render();if(weightStatsOpen)animateWeightChart();main.querySelector("[data-weight-stats]")?.focus({preventScroll:true});}
     else if (["30","90","all"].includes(button.dataset.weightRange)) {weightRange=button.dataset.weightRange;render();animateWeightChart();main.querySelector(`[data-weight-range="${weightRange}"]`)?.focus({preventScroll:true});}
