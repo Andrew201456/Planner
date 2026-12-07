@@ -315,6 +315,10 @@ export default {
             WHEN excluded.record_key LIKE 'food:%' AND excluded.data IS NOT NULL AND planner_records.data IS NOT NULL
               AND json_type(excluded.data,'$.meal') IS NULL AND json_type(planner_records.data,'$.meal') = 'text'
             THEN json_set(excluded.data,'$.meal',json_extract(planner_records.data,'$.meal'))
+            WHEN excluded.record_key LIKE 'note:%' AND excluded.data IS NOT NULL AND planner_records.data IS NOT NULL
+              AND json_type(excluded.data,'$.completed') IS NULL
+              AND json_type(planner_records.data,'$.completed') IN ('true','false')
+            THEN json_set(excluded.data,'$.completed',json(CASE WHEN json_extract(planner_records.data,'$.completed') = 1 THEN 'true' ELSE 'false' END))
             ELSE excluded.data END WHERE excluded.version > planner_records.version
           AND ? = 0 AND (? = 0 OR planner_records.version = ?)`)
           .bind(owner, entry.key, entry.version, entry.value === null ? null : JSON.stringify(entry.value),
