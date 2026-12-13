@@ -7,7 +7,7 @@ async function startPlanner() {
   const bookDialog = $("book-dialog");
   const noteForm = $("note-form");
   const bookForm = $("book-form");
-  const [{ colors, presets, validFoodPhoto, FOOD_PHOTO_MAX_BYTES, validWeight, sweetStreak, mealTypes, validMeal }, { openPlanner, legacyEntries, signIn, restoreSession, signOut, accountName }] = await Promise.all([
+  const [{ colors, presets, validFoodPhoto, FOOD_PHOTO_MAX_BYTES, validWeight, sweetStreak, monthSweets, mealTypes, validMeal }, { openPlanner, legacyEntries, signIn, restoreSession, signOut, accountName }] = await Promise.all([
     import("./model.mjs"), import("./store.mjs")
   ]);
   let session;
@@ -64,7 +64,9 @@ async function startPlanner() {
   document.addEventListener("change",event=>{if(event.target.matches?.(".date-control input[type=date]"))updateDateDisplay(event.target)});
 
   let books = [...presets];
-  let notes = [], foods = [], weights = [];
+  let notes = [], foods = [], weights = [], recipes = [];
+  const recipeDialog=$("recipe-dialog"), recipeForm=$("recipe-form"), monthSweetsDialog=$("month-sweets-dialog");
+  let recipeEditing=null, monthSweetsDay="";
   let sweets = new Map(), sweetBusy = false, sweetEditing = null;
   const sweetDialog=$("sweet-dialog"),sweetForm=$("sweet-form");
   const pendingEventsDialog=$("pending-events-dialog");
@@ -89,7 +91,7 @@ async function startPlanner() {
       ...presets.map(value => ({ key: "book:" + value.id, value })), ...(accountName?.(session)==="markarv"?legacyEntries():[])
     ];
     if (ticket !== reading) return;
-    const loadedBooks = [], loadedNotes = [], loadedFoods = [], loadedWeights = [], loadedSweets = new Map(), nextVersions = new Map();
+    const loadedBooks = [], loadedNotes = [], loadedFoods = [], loadedWeights = [], loadedRecipes = [], loadedSweets = new Map(), nextVersions = new Map();
     let nextVisibility = defaultVisibility();
     for (const { key, value, version } of entries) {
       // Retain weight tombstone versions so a deleted day can be entered again.
@@ -99,6 +101,7 @@ async function startPlanner() {
       if (key === "pref:visibility") nextVisibility = {...defaultVisibility(),...value};
       else if (key.startsWith("note:")) loadedNotes.push(value);
       else if (key.startsWith("food:")) loadedFoods.push(value);
+      else if (key.startsWith("recipe:")) loadedRecipes.push(value);
       else if (key.startsWith("sweet:")) loadedSweets.set(value.id, value);
       else if (key.startsWith("weight:")) loadedWeights.push(value);
       else if (key.startsWith("book:")) loadedBooks.push({ ...value, icon: presetIcons.get(value.id) || "pages" });
@@ -109,6 +112,7 @@ async function startPlanner() {
     notes = loadedNotes.sort((a, b) => b.updated - a.updated || a.id.localeCompare(b.id));
     foods = loadedFoods.sort((a,b)=>a.created-b.created || a.id.localeCompare(b.id));
     weights = loadedWeights.sort((a,b)=>a.date.localeCompare(b.date));
+    recipes = loadedRecipes.sort((a,b)=>b.updated-a.updated||a.id.localeCompare(b.id));
     sweets = loadedSweets;
     visibility = nextVisibility;
     versions = nextVersions;
@@ -140,6 +144,10 @@ async function startPlanner() {
       weights=weights.filter(x=>x.id!==id);
       if(saved.value)weights.push(saved.value);
       weights.sort((a,b)=>a.date.localeCompare(b.date));
+    } else if (type === "recipe") {
+      recipes=recipes.filter(r=>r.id!==id);
+      if(saved.value)recipes.push(saved.value);
+      recipes.sort((a,b)=>b.updated-a.updated||a.id.localeCompare(b.id));
     } else if (type === "food") {
       foods = foods.filter(f=>f.id!==id);
       if(saved.value)foods.push(saved.value);
@@ -227,6 +235,7 @@ async function startPlanner() {
   function readRoute() {
     const hash = location.hash.slice(1);
     if (hash === "account") return {view:"account"};
+    if (hash === "recipes") return {view:"recipes"};
     if (hash === "calendar" || hash.startsWith("calendar/")) {
       if (!visibility.calendar) return {view:"notes"};
       const date = hash.split("/")[1];
@@ -332,9 +341,24 @@ async function startPlanner() {
     if(event.target.closest("[data-pending-event-link]"))pendingEventsDialog.close();
   });
   pendingEventsDialog.addEventListener("close",()=>{pendingEventsDay="";});
+  function refreshMonthSweets(){
+    if(!monthSweetsDay)return;
+    const entries=monthSweets(monthSweetsDay,sweets.values());
+    $("month-sweets-month").textContent=monthFmt.format(parseDay(monthSweetsDay))+" · "+entries.length+(entries.length===1?" ημέρα":" ημέρες");
+    const markup=entries.length?`<ul class="pending-events-list">${entries.map(s=>`<li><a class="pending-event-row" href="#calendar/${html(s.id)}" data-month-sweet-link><span class="pending-event-date">${html(shortFmt.format(parseDay(s.id)))}</span><strong>${html(s.description||"Χωρίς περιγραφή")}</strong>${icon("right")}</a></li>`).join("")}</ul>`:
+      '<div class="pending-events-empty"><strong>Δεν έχεις καταγεγραμμένα γλυκά για αυτόν τον μήνα.</strong></div>';
+    const list=$("month-sweets-list");
+    if(list.dataset.markup!==markup){list.innerHTML=markup;list.dataset.markup=markup;}
+  }
+  function openMonthSweets(day){
+    if(!validDay(day)||monthSweetsDialog.open)return;
+    monthSweetsDay=day;refreshMonthSweets();monthSweetsDialog.showModal();
+  }
+  monthSweetsDialog.addEventListener("click",event=>{if(event.target.closest("[data-month-sweet-link]"))monthSweetsDialog.close();});
+  monthSweetsDialog.addEventListener("close",()=>{monthSweetsDay="";});
   function monthSummary(iso, sweetEntries, noteEntries){
     const month=iso.slice(0,7);
-    const sweetDays=new Set([...sweetEntries].filter(s=>s.ate===true&&s.id.slice(0,7)===month).map(s=>s.id)).size;
+    const sweetDays=new Set(monthSweets(iso,sweetEntries).map(s=>s.id)).size;
     const events=noteEntries.filter(n=>n.date&&n.date.slice(0,7)===month);
     return {sweetDays,total:events.length,completed:events.filter(n=>n.completed===true).length};
   }
@@ -375,7 +399,7 @@ async function startPlanner() {
     }
     const summary=mini?null:monthSummary(iso,sweets.values(),notes);
     const monthly=summary?`<div class="calendar-month-summary">
-      ${visibility.food?`<div class="calendar-month-stat sweets"><span>Ημέρες με γλυκό</span><strong>${summary.sweetDays}</strong><small>τον μήνα</small></div>`:""}
+      ${visibility.food?`<button type="button" class="calendar-month-stat sweets" data-month-sweets="${iso}" aria-haspopup="dialog" aria-label="Ημέρες με γλυκό ${summary.sweetDays}. Προβολή γλυκών του μήνα"><span>Ημέρες με γλυκό</span><strong>${summary.sweetDays}</strong><small class="calendar-pending-hint">Γλυκά του μήνα ${icon("right")}</small></button>`:""}
       <button type="button" class="calendar-month-stat events" data-pending-events="${iso}" aria-haspopup="dialog" aria-label="Ολοκληρωμένα συμβάντα ${summary.completed} από ${summary.total}. Προβολή ${summary.total-summary.completed} εκκρεμών συμβάντων"><span>Ολοκληρωμένα συμβάντα</span><strong>${summary.completed}<small> / ${summary.total}</small></strong><small class="calendar-pending-hint">${summary.total-summary.completed} ${summary.total-summary.completed===1?"εκκρεμότητα":"εκκρεμότητες"} ${icon("right")}</small></button>
     </div>`:"";
     return `<section class="calendar-panel" aria-label="Μηνιαίο ημερολόγιο">
@@ -689,7 +713,7 @@ async function startPlanner() {
           { opacity: 1, transform: "translate3d(0,0,0)" }
         ],{ duration: 340, easing: "cubic-bezier(.16,1,.3,1)" });
       }
-      animateSections(".book-cover,.note,.calendar-panel,.food-date-bar,.food-day-overview,.weight-stats-panel,.account-profile,.account-panel",10,32);
+      animateSections(".book-cover,.note,.calendar-panel,.food-date-bar,.food-day-overview,.weight-stats-panel,.account-profile,.account-panel,.recipe-card",10,32);
       if (dayKey) animateMealEntries();
       renderedView = viewKey;
     } else if(dayKey && renderedDayKey!==dayKey){
@@ -711,6 +735,43 @@ async function startPlanner() {
     renderedTab = tabIndex;
   }
 
+  function renderRecipes(){
+    const section=(title,value)=>value?`<section class="recipe-section"><h3>${title}</h3><p>${html(value)}</p></section>`:"";
+    return `<div class="page-head"><div class="page-title-stack"><h1>Συνταγές</h1><p>${recipes.length} ${recipes.length===1?"συνταγή":"συνταγές"}</p></div><button type="button" class="primary" data-new-recipe>${icon("plus")} Νέα συνταγή</button></div>
+      <div class="recipe-grid">${recipes.length?recipes.map(r=>`<article class="recipe-card"><div class="recipe-head"><h2>${html(r.title)}</h2><button type="button" class="icon-button" data-recipe-edit="${html(r.id)}" aria-label="Επεξεργασία: ${html(r.title)}">${icon("pencil")}</button></div><details><summary>Προβολή συνταγής</summary>${section("Υλικά",r.ingredients)}${section("Εκτέλεση",r.instructions)}${section("Σημειώσεις",r.notes)}</details></article>`).join(""):'<div class="pending-events-empty"><strong>Δεν έχεις προσθέσει συνταγές ακόμα.</strong><p>Πάτησε «Νέα συνταγή» για να ξεκινήσεις.</p></div>'}</div>`;
+  }
+  function openRecipeEditor(id){
+    if(recipeDialog.open)return;
+    const r=id?recipes.find(x=>x.id===id):null;
+    if(id&&!r)return;
+    recipeEditing=r?{record:r,version:versions.get("recipe:"+id)}:null;
+    recipeForm.reset();
+    $("recipe-heading").textContent=r?"Επεξεργασία συνταγής":"Νέα συνταγή";
+    for(const key of ["title","ingredients","instructions","notes"])$("recipe-"+key).value=r?.[key]??"";
+    $("delete-recipe").hidden=!r;
+    formError("recipe-error");recipeDialog.showModal();
+  }
+  recipeForm.addEventListener("submit",async event=>{
+    event.preventDefault();
+    if(recipeForm.dataset.saving)return;
+    const title=$("recipe-title").value.trim();
+    if(!title){formError("recipe-error","Γράψε το όνομα της συνταγής.");return;}
+    const now=Date.now(),id=recipeEditing?.record.id??makeId();
+    const record={id,title,ingredients:$("recipe-ingredients").value.trim(),instructions:$("recipe-instructions").value.trim(),notes:$("recipe-notes").value.trim(),created:recipeEditing?.record.created??now,updated:now};
+    formError("recipe-error");saving(recipeForm,true);
+    try{await write("recipe",id,record,recipeEditing?.version??null);}
+    catch(error){formError("recipe-error",error.message);return;}
+    finally{saving(recipeForm,false);}
+    recipeDialog.close();render();say("Η συνταγή αποθηκεύτηκε στη συσκευή ✓");
+  });
+  $("delete-recipe").addEventListener("click",async()=>{
+    if(!recipeEditing||recipeForm.dataset.saving||!window.confirm("Να διαγραφεί η συνταγή;"))return;
+    formError("recipe-error");saving(recipeForm,true);
+    try{await write("recipe",recipeEditing.record.id,null,recipeEditing.version);}
+    catch(error){formError("recipe-error",error.message);return;}
+    finally{saving(recipeForm,false);}
+    recipeDialog.close();render();say("Η συνταγή διαγράφηκε.");
+  });
   function renderAccount() {
     const toggle = (key,title,description,symbol,disabled=false) => `<label class="account-toggle-row${disabled ? " is-disabled" : ""}"><span class="account-row-icon">${icon(symbol)}</span><span class="account-row-copy"><strong>${title}</strong><small>${description}</small></span><input type="checkbox" class="account-switch" data-visibility="${key}" ${visibility[key]?"checked":""} ${disabled||preferenceBusy?"disabled":""} aria-label="${title}"></label>`;
     return `<div class="page-head account-page-head"><h1>Account</h1><a class="back-link" href="#notes">${icon("back")} Επιστροφή</a></div>
@@ -734,13 +795,13 @@ async function startPlanner() {
     $("today-shortcut").href = todayUrl;
     $("today-shortcut").lastElementChild.textContent = headerFmt.format(parseDay(today));
     $("today-shortcut").setAttribute("aria-label", "Σήμερα, " + shortFmt.format(parseDay(today)));
-    const tabs = ["notes", ...(visibility.calendar?["calendar"]:[]), ...(visibility.food?["food"]:[])];
+    const tabs = ["notes", ...(visibility.calendar?["calendar"]:[]), ...(visibility.food?["food"]:[]), "recipes"];
     const activeTab = route.view === "book" ? "notes" : route.view;
     $("today-shortcut").hidden = !visibility.calendar;
     if(accountLink){if(route.view==="account")accountLink.setAttribute("aria-current","page");else accountLink.removeAttribute("aria-current");}
     const nav = $("glass-nav");
     if(nav){nav.dataset.count=String(tabs.length);nav.style.setProperty("--glass-count",String(tabs.length));}
-    for (const tab of ["notes", "calendar", "food"]) {
+    for (const tab of ["notes", "calendar", "food", "recipes"]) {
       const active = tab === (route.view === "book" ? "notes" : route.view);
       const link = $("nav-" + tab);
       if (!link) continue;
@@ -760,6 +821,8 @@ async function startPlanner() {
         ${visibility.food ? sweetCard(selectedDay,today)+foodList(selectedDay,true) : ""}</section></div>`;
     } else if (route.view === "food") {
       page = renderFood(today);
+    } else if (route.view === "recipes") {
+      page = renderRecipes();
     } else if (route.view === "book") {
       const b = route.book;
       page = `<section class="book-view"><div class="book-actions"><a href="#notes" class="back-link">${icon("back")}Όλα τα τετράδια</a>
@@ -781,7 +844,8 @@ async function startPlanner() {
       renderedMarkup = markup;
     }
     if(pendingEventsDialog.open)refreshPendingEvents();
-    document.title = (route.view === "book" ? route.book.name : route.view === "calendar" ? "Ημερολόγιο" : route.view === "food" ? "Τι τρώω" : route.view === "account" ? "Account" : "Σημειώσεις") + " · Planner";
+    if(monthSweetsDialog.open)refreshMonthSweets();
+    document.title = (route.view === "book" ? route.book.name : route.view === "calendar" ? "Ημερολόγιο" : route.view === "food" ? "Τι τρώω" : route.view === "account" ? "Account" : route.view === "recipes" ? "Συνταγές" : "Σημειώσεις") + " · Planner";
     const viewKey = route.view === "book" ? "book:"+route.book.id : route.view;
     animateNavigation(viewKey, tabs.indexOf(activeTab),route.view==="food"?foodDay:route.view==="calendar"?selectedDay:"");
   }
@@ -921,6 +985,9 @@ async function startPlanner() {
     if (!button) return;
     if (button.hasAttribute("data-account-logout")) { signOut(); location.reload(); }
     else if (button.dataset.pendingEvents) openPendingEvents(button.dataset.pendingEvents);
+    else if (button.dataset.monthSweets) openMonthSweets(button.dataset.monthSweets);
+    else if (button.hasAttribute("data-new-recipe")) openRecipeEditor();
+    else if (button.dataset.recipeEdit) openRecipeEditor(button.dataset.recipeEdit);
     else if (button.dataset.weightEdit) openWeightEditor(button.dataset.weightEdit);
     else if (button.hasAttribute("data-weight-stats")) {weightStatsOpen=!weightStatsOpen;render();if(weightStatsOpen)animateWeightChart();main.querySelector("[data-weight-stats]")?.focus({preventScroll:true});}
     else if (["30","90","all"].includes(button.dataset.weightRange)) {weightRange=button.dataset.weightRange;render();animateWeightChart();main.querySelector(`[data-weight-range="${weightRange}"]`)?.focus({preventScroll:true});}
@@ -987,7 +1054,7 @@ async function startPlanner() {
     const dialog=button.closest("dialog");
     if(!dialog.querySelector("form")?.dataset.saving)dialog.close();
   }));
-  for (const dialog of [noteDialog,foodDialog,bookDialog,weightDialog,sweetDialog]) {
+  for (const dialog of [noteDialog,foodDialog,bookDialog,weightDialog,sweetDialog,recipeDialog]) {
     dialog?.addEventListener("cancel",event=>{
       if(dialog.querySelector("form")?.dataset.saving)event.preventDefault();
     });

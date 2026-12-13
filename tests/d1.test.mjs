@@ -3,7 +3,7 @@ import { randomBytes } from "node:crypto";
 import { DatabaseSync } from "node:sqlite";
 import test from "node:test";
 import worker from "../worker/index.mjs";
-import { presets } from "../dist/model.mjs";
+import { presets, validRecord, monthSweets } from "../dist/model.mjs";
 
 function database() {
   const sqlite = new DatabaseSync(":memory:");
@@ -186,4 +186,32 @@ test("visibility preferences sync per account and remain invisible to older clie
  assert.equal((await call(first,"planner","PUT",visible)).status,200);
  const rows=(await (await call(second,"planner?types=all&prefs=1")).json()).records;
  assert.deepEqual(rows,[book,food,{key:visible.key,version:visible.version,value:visible.value}]);
+});
+
+
+test("recipe records sync across devices and older clients do not receive unsupported keys", async () => {
+  const env={...database(),PASSWORD:"test-only-password"};
+  const call=(token,path,method="GET",data)=>worker.fetch(new Request("https://planner.test/api/"+path,{
+    method,headers:token?{Authorization:"Bearer "+token}:{},body:data?JSON.stringify(data):undefined
+  }),env);
+  const login=async()=> (await (await call(null,"login","POST",{username:"markarv",password:env.PASSWORD})).json()).token;
+  const a=await login(),b=await login();
+  const version=n=>String(n).padStart(16,"0")+"-00000000-0000-4000-8000-000000000000";
+  const recipe={key:"recipe:a",version:version(1),value:{id:"a",title:"Κέικ",ingredients:"Αλεύρι",instructions:"Ανακατεύουμε",notes:"",created:1,updated:1}};
+  assert.equal(validRecord(recipe.key,recipe.value),true);
+  assert.equal(validRecord(recipe.key,{...recipe.value,title:" "}),false);
+  assert.equal(validRecord(recipe.key,{...recipe.value,ingredients:"x".repeat(8001)}),false);
+  assert.equal((await call(a,"planner","PUT",recipe)).status,200);
+  assert.deepEqual((await (await call(b,"planner?types=all&prefs=1&weights=1&sweets=2")).json()).records,[]);
+  assert.deepEqual((await (await call(b,"planner?recipes=1")).json()).records,[recipe]);
+  const edited={...recipe,version:version(2),base:recipe.version,value:{...recipe.value,title:"Νέο κέικ",updated:2}};
+  assert.equal((await call(b,"planner","PUT",edited)).status,200);
+  assert.equal((await (await call(a,"planner?recipes=1")).json()).records[0].value.title,"Νέο κέικ");
+  assert.equal((await call(a,"planner","PUT",{...recipe,version:version(3),base:edited.version,value:null})).status,200);
+  assert.equal((await (await call(b,"planner?recipes=1")).json()).records[0].value,null);
+});
+test("monthly sweet list includes only marked days in the selected month, ordered by date",()=>{
+  const rows=[{id:"2026-12-20",ate:true,description:"Κέικ"},{id:"2026-12-01",ate:true},{id:"2026-12-03",ate:false},{id:"2026-11-30",ate:true},{id:"2027-01-01",ate:true}];
+  assert.deepEqual(monthSweets("2026-12-15",rows).map(x=>x.id),["2026-12-01","2026-12-20"]);
+  assert.deepEqual(monthSweets("2026-10-01",rows),[]);
 });

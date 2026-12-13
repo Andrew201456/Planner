@@ -78,6 +78,7 @@
         <a href="#notes" id="nav-notes" aria-current="page"><svg aria-hidden="true"><use href="./icons.svg#pages"/></svg><span>Σημειώσεις</span></a>
         <a href="#calendar" id="nav-calendar"><svg aria-hidden="true"><use href="./icons.svg#calendar"/></svg><span>Ημερολόγιο</span></a>
         <a href="#food" id="nav-food"><svg aria-hidden="true"><use href="./icons.svg#food"/></svg><span>Τι τρώω</span></a>
+        <a href="#recipes" id="nav-recipes"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4h13a1 1 0 0 1 1 1v15H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2m-2 14a2 2 0 0 1 2-2h13M8 8h7m-7 4h7"/></svg><span>Συνταγές</span></a>
       </nav>
       <a class="date-shortcut" id="today-shortcut" href="#calendar"><svg aria-hidden="true"><use href="./icons.svg#calendar"/></svg><span></span></a>
       <button type="button" class="refresh-button" id="soft-refresh" aria-label="Συγχρονισμός δεδομένων" title="Ανανέωση δεδομένων" disabled><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 7v5h-5M4 17v-5h5"/><path d="M6.1 8a7 7 0 0 1 11.6-2L20 12M4 12l2.3 6A7 7 0 0 0 17.9 16"/></svg></button>
@@ -151,6 +152,24 @@
       </div>
       <div class="sheet-actions"><button type="button" class="primary" data-close>Κλείσιμο</button></div>
     </form>
+  </dialog>
+  <dialog id="recipe-dialog" aria-labelledby="recipe-heading">
+    <form id="recipe-form">
+      <div class="sheet-head"><h2 id="recipe-heading">Νέα συνταγή</h2><button class="icon-button" type="button" data-close aria-label="Κλείσιμο"><svg aria-hidden="true"><use href="./icons.svg#close"/></svg></button></div>
+      <div class="sheet-body">
+        <label class="field">Όνομα συνταγής<input id="recipe-title" maxlength="160" required placeholder="π.χ. Μακαρόνια με σάλτσα"></label>
+        <label class="field">Υλικά<textarea id="recipe-ingredients" rows="5" maxlength="8000" placeholder="Ένα υλικό ανά γραμμή, μαζί με την ποσότητα"></textarea></label>
+        <label class="field">Εκτέλεση<textarea id="recipe-instructions" rows="7" maxlength="16000" placeholder="Γράψε τα βήματα της συνταγής…"></textarea></label>
+        <label class="field">Σημειώσεις (προαιρετικά)<textarea id="recipe-notes" rows="3" maxlength="4000" placeholder="Χρόνος, μερίδες, tips…"></textarea></label>
+        <p class="form-error" id="recipe-error" role="alert" hidden></p>
+      </div>
+      <div class="sheet-actions"><button type="button" class="delete-button" id="delete-recipe" hidden>Διαγραφή</button><button type="submit" class="primary">Αποθήκευση</button></div>
+    </form>
+  </dialog>
+  <dialog id="month-sweets-dialog" aria-labelledby="month-sweets-heading">
+    <div class="sheet-head"><h2 id="month-sweets-heading">Γλυκά του μήνα</h2><button class="icon-button" type="button" data-close aria-label="Κλείσιμο"><svg aria-hidden="true"><use href="./icons.svg#close"/></svg></button></div>
+    <div class="sheet-body pending-events-body"><p id="month-sweets-month" class="weight-date-label"></p><div id="month-sweets-list"></div></div>
+    <div class="sheet-actions"><button type="button" class="primary" data-close>Κλείσιμο</button></div>
   </dialog>
   <dialog id="sweet-dialog" aria-labelledby="sweet-heading">
     <form id="sweet-form">

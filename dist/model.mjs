@@ -10,7 +10,7 @@ export const presets = [
   { id: "ideas", name: "Ιδέες", color: "apricot", icon: "ideas", created: 0 }
 ];
 
-export const validKey = key => typeof key === "string" && (key === "pref:visibility" || /^(book|note|food):[A-Za-z0-9-]{1,70}$/.test(key) || /^(weight|sweet):\d{4}-\d{2}-\d{2}$/.test(key));
+export const validKey = key => typeof key === "string" && (key === "pref:visibility" || /^(book|note|food|recipe):[A-Za-z0-9-]{1,70}$/.test(key) || /^(weight|sweet):\d{4}-\d{2}-\d{2}$/.test(key));
 export const validVersion = version => typeof version === "string" &&
   /^\d{16}-[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/.test(version);
 
@@ -44,6 +44,12 @@ export function validRecord(key, value) {
     validWeight(value.kg) && Number.isSafeInteger(value.updated);
   if (type === "book") return typeof value.name === "string" && value.name.trim().length > 0 &&
     value.name.length <= 45 && Object.hasOwn(colors, value.color) && Number.isSafeInteger(value.created);
+  if (type === "recipe") return Object.keys(value).every(k=>["id","title","ingredients","instructions","notes","created","updated"].includes(k)) &&
+    typeof value.title === "string" && value.title.trim().length > 0 && value.title.length <= 160 &&
+    typeof value.ingredients === "string" && value.ingredients.length <= 8000 &&
+    typeof value.instructions === "string" && value.instructions.length <= 16000 &&
+    typeof value.notes === "string" && value.notes.length <= 4000 &&
+    Number.isSafeInteger(value.created) && Number.isSafeInteger(value.updated);
   if (type === "food") return typeof value.name === "string" && value.name.trim().length > 0 &&
     value.name.length <= 300 && typeof value.date === "string" &&
     /^\d{4}-\d\d-\d\d$/.test(value.date) && !value.date.startsWith("0000") &&
@@ -77,4 +83,10 @@ export function sweetStreak(entries, today) {
   }
   if (!first) return null;
   return (Date.parse(today) - Date.parse(lastSweet || first)) / 86400000 + (lastSweet ? 0 : 1);
+}
+
+/** Only days actually marked as having a sweet, within the displayed calendar month. */
+export function monthSweets(iso, entries) {
+  return [...entries].filter(s=>s.ate===true&&s.id.slice(0,7)===iso.slice(0,7))
+    .sort((a,b)=>a.id.localeCompare(b.id));
 }
