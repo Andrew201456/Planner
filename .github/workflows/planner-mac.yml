@@ -1,0 +1,27 @@
+name: Planner Mac
+on:
+  push:
+    branches: [main]
+    paths: ['mac/**', '.github/workflows/planner-mac.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  package:
+    runs-on: macos-15
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: node desktop/test.mjs && node --check mac/app.js
+      - run: bash mac/build.sh
+      - name: Publish Mac package
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version=$(cat mac/version)
+          gh release create "mac-v$version" Planner.dmg Planner.zip --latest=false --target "$GITHUB_SHA" --title "Planner Mac $version" --notes "Intel x86_64 · macOS 10.13+ · ad-hoc signed"
