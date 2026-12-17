@@ -53,7 +53,7 @@ sealed partial class Planner {
     bool busy, loading, loaded, listMode, updating, changed;
     int section, filter=-1, editColor;
     Row editing;
-    T Get<T>(string name) where T:class {return (T)window.FindName(name);}
+    T Get<T>(string name) where T:class {var control=window.FindName(name) as T;if(control==null)throw new InvalidOperationException("Missing control: "+name);return control;}
     Button Btn(string name){return Get<Button>(name);}
     TextBlock Label(string name){return Get<TextBlock>(name);}
     TextBox Input(string name){return Get<TextBox>(name);}
@@ -637,7 +637,10 @@ sealed partial class Planner {
         string temp=path+"."+Guid.NewGuid().ToString("N")+".download";
         var line=Label("UpdateLabel");var bar=Get<System.Windows.Controls.ProgressBar>("Bar");
         line.Text="Έλεγχος έκδοσης…";bar.Value=0;bar.IsIndeterminate=true;
-        Show("Progress",true);Get<Grid>("Dashboard").IsEnabled=Get<Grid>("SignIn").IsEnabled=false;
+        var spin=new RotateTransform();
+        Get<FrameworkElement>("Spinner").RenderTransform=spin;
+        spin.BeginAnimation(RotateTransform.AngleProperty,new DoubleAnimation(0,360,TimeSpan.FromMilliseconds(850)){RepeatBehavior=RepeatBehavior.Forever});
+        Fade(Get<Grid>("Progress"));Show("Progress",true);Get<Grid>("Dashboard").IsEnabled=Get<Grid>("SignIn").IsEnabled=false;
         try{
             using(var web=new WebClient{Encoding=Encoding.UTF8}){
                 web.Headers["User-Agent"]="PlannerDesktop/"+Ver;
@@ -676,7 +679,7 @@ sealed partial class Planner {
             }
         }catch(Exception ex){Message(ex.Message);}
         finally{
-            updating=false;Show("Progress",false);
+            spin.BeginAnimation(RotateTransform.AngleProperty,null);updating=false;Show("Progress",false);
             Get<Grid>("Dashboard").IsEnabled=Get<Grid>("SignIn").IsEnabled=true;
             try{File.Delete(temp);}catch(IOException){}catch(UnauthorizedAccessException){}
         }

@@ -365,7 +365,12 @@
       <Grid Name="Progress" Visibility="Collapsed" Background="#C0070B15">
         <Border Style="{StaticResource pane}" Width="398">
           <StackPanel>
-            <TextBlock Text="Planner" FontWeight="Bold" FontSize="23"/>
+            <Grid Width="72" Height="72" Margin="0,4,0,15">
+              <Ellipse Stroke="#303756" StrokeThickness="4"/>
+              <Path Name="Spinner" Stroke="#9EADFF" StrokeThickness="4" StrokeStartLineCap="Round" StrokeEndLineCap="Round" Data="M36 2 A34 34 0 0 1 70 36" RenderTransformOrigin="0.5,0.5"/>
+              <Image Name="UpdateIcon" Width="40" Height="40"/>
+            </Grid>
+            <TextBlock Text="Planner" HorizontalAlignment="Center" FontSize="23" FontWeight="Bold"/>
             <TextBlock Name="UpdateLabel" HorizontalAlignment="Center" Margin="0,14" FontSize="15"/>
             <ProgressBar Name="Bar" Height="6" Foreground="#909CFF" Background="#393F60" BorderThickness="0"/>
           </StackPanel>
