@@ -111,7 +111,7 @@ async function admin(request,env,json){
     // Atomic tombstone, data deletion and activity deletion. Username is never recycled.
     await db.batch([
       db.prepare("UPDATE planner_accounts SET deleted_at=?,salt=NULL,verifier=NULL,session_key=NULL WHERE username=? AND deleted_at IS NULL").bind(Date.now(),username),
-      db.prepare("DELETE FROM planner_records WHERE planner_id=? AND EXISTS(SELECT 1 FROM planner_accounts WHERE username=? AND deleted_at IS NOT NULL)").bind("account:"+username,username),
+      db.prepare("DELETE FROM planner_records WHERE planner_id IN (?,?) AND EXISTS(SELECT 1 FROM planner_accounts WHERE username=? AND deleted_at IS NOT NULL)").bind("account:"+username,"work:"+username,username),
       db.prepare("DELETE FROM planner_account_activity WHERE username=?").bind(username)
     ]);
     return json({ok:true});
@@ -258,7 +258,7 @@ export default {
         await env.DB.prepare("SELECT record_key FROM planner_records LIMIT 0").all();
         return json({ ok: true, storage: "D1" });
       }
-      if (!["/api/planner", "/api/login", "/api/session", "/api/migrate", "/api/diagnostics", "/api/admin"].includes(url.pathname)) return json({error:"route"},404);
+      if (!["/api/work", "/api/planner", "/api/login", "/api/session", "/api/migrate", "/api/diagnostics", "/api/admin"].includes(url.pathname)) return json({error:"route"},404);
       await prepare(env.DB);
       if(url.pathname==="/api/admin")return await admin(request,env,json);
       if (url.pathname === "/api/login") {
@@ -267,6 +267,7 @@ export default {
       const identity = await identifySession(env, request);
       if (!identity) return json({error:"authorization"},401);
       const {username,managedKey}=identity;
+      if(url.pathname==="/api/work") return await workNotes(request,env.DB,identity,json);
       const owner = username === "markarv" ? legacyAccount : "account:"+username;
       if (url.pathname === "/api/session") return request.method === "GET" ? json({ok:true,username}) : json({error:"method"},405);
       if (url.pathname === "/api/migrate") {
@@ -334,3 +335,38 @@ export default {
     }
   }
 };
+
+async function workNotes(request,db,{username,managedKey},json) {
+  const owner="work:"+username;
+  const uuid=/^[a-f0-9]{32}$/;
+  if(request.method==="GET"){
+    const cursor=new URL(request.url).searchParams.get("after")||"";
+    if(cursor&&!uuid.test(cursor))return json({error:"cursor"},400);
+    const {results}=await db.prepare(`SELECT record_key,version,data FROM planner_records
+      WHERE planner_id=? AND record_key>? AND data IS NOT NULL ORDER BY record_key LIMIT 24`)
+      .bind(owner,cursor).all();
+    return json({records:results.map(unpack),next:results.length===24?results.at(-1).record_key:null});
+  }
+  if(request.method!=="PUT")return json({error:"method"},405);
+  const input=await readRecord(request,160000);
+  if(!input||typeof input.key!=="string"||!uuid.test(input.key)||
+    !(input.base===null||typeof input.base==="string"&&uuid.test(input.base)))return json({error:"record"},400);
+  const {key,base,value:v}=input;
+  let data=null;
+  if(v!==null){
+    if(typeof v?.client!=="string"||!v.client.trim()||v.client.length>200||
+       typeof v.note!=="string"||!v.note.trim()||v.note.length>20000||
+       typeof v.done!=="boolean"||typeof v.pin!=="boolean"||
+       !Number.isInteger(v.color)||v.color<0||v.color>4)return json({error:"value"},400);
+    data=JSON.stringify({client:v.client,note:v.note,done:v.done,pin:v.pin,color:v.color,updated:Date.now()});
+  }else if(!base)return json({error:"base"},400);
+  const version=randomHex(16);
+  const auth="(? IS NULL OR EXISTS(SELECT 1 FROM planner_accounts WHERE username=? AND deleted_at IS NULL AND session_key=?))";
+  const result=base===null
+    ?await db.prepare("INSERT OR IGNORE INTO planner_records(planner_id,record_key,version,data) SELECT ?,?,?,? WHERE "+auth)
+      .bind(owner,key,version,data,managedKey,username,managedKey).run()
+    :await db.prepare("UPDATE planner_records SET version=?,data=? WHERE planner_id=? AND record_key=? AND version=? AND data IS NOT NULL AND "+auth)
+      .bind(version,data,owner,key,base,managedKey,username,managedKey).run();
+  if(!result.meta.changes)return json({error:"conflict"},409);
+  return json({key,version,value:JSON.parse(data)});
+}
