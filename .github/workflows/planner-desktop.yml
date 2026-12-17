@@ -2,7 +2,7 @@ name: Planner Desktop
 on:
   push:
     branches: [main]
-    paths: ['desktop/Planner.cs', '.github/workflows/planner-desktop.yml']
+    paths: ['desktop/Planner.cs', 'desktop/Planner.xaml', 'desktop/build.ps1', '.github/workflows/planner-desktop.yml']
   workflow_dispatch:
 permissions:
   contents: write
@@ -22,7 +22,6 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          & "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe" /nologo /target:winexe /platform:x64 /optimize+ /nowarn:0649 /reference:System.Security.dll /reference:System.Web.Extensions.dll /out:Planner.exe Planner.cs /codepage:65001
-          if ($LASTEXITCODE) { exit 1 }
+          .\build.ps1
           $version = [System.Reflection.AssemblyName]::GetAssemblyName("$PWD/Planner.exe").Version.ToString(3)
           gh release create "desktop-v$version" Planner.exe --target "$env:GITHUB_SHA" --title "Planner Desktop $version" --notes "Windows x64"

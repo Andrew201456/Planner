@@ -2,15 +2,25 @@ using System;
 using System.IO;
 using System.Net;
 using System.Text;
-using System.Drawing;
+
 using System.Diagnostics;
 using System.Linq;
 using System.Security.Cryptography;
-using System.Windows.Forms;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Input;
+using System.Windows.Media;
+using System.Windows.Media.Animation;
+using System.Windows.Media.Imaging;
+using System.Windows.Threading;
+using System.Windows.Markup;
+using System.Reflection;
+using System.Globalization;
+using Microsoft.Win32;
 using System.Web.Script.Serialization;
 using System.Collections.Generic;
 using System.Threading.Tasks;
-[assembly:System.Reflection.AssemblyVersion("1.0.0.0")]
+[assembly:System.Reflection.AssemblyVersion("1.1.0.0")]
 class Note {
  public string client,note;
  public bool done,pin;
@@ -21,231 +31,529 @@ class Row {public string key,version;public Note value;}
 class Reply {public string username,token,next;public Row[] records;}
 class Release {public bool draft,prerelease;public string published_at;public string tag_name;public Asset[] assets;}
 class Asset {public string name,digest,browser_download_url;public long size;}
-class Planner:Form {
- const string Api="https://planner.asmylonas8.workers.dev/api/";
- const string Repo="Andrew201456/Planner";
- const string Ver="1.0.0";
- static Color bg=Color.FromArgb(16,18,28),panel=Color.FromArgb(32,35,51),purple=Color.FromArgb(101,74,216),muted=Color.FromArgb(175,181,205);
- static Color[] colors={Color.FromArgb(189,163,255),Color.Gold,Color.LightSkyBlue,Color.Aquamarine,Color.LightCoral};
- static string dir=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"PlannerDesktop");
- static string session=Path.Combine(dir,"session.bin");
- string token="",user="";
- List<Row> rows=new List<Row>();
- FlowLayoutPanel cards;
- TextBox search;
- ComboBox filter;
- Label status;
- Timer timer=new Timer{Interval=60000};
- bool busy=false;
- static void Style(Form f,int w,int h){
- f.Font=new Font("Segoe UI",10);f.BackColor=bg;f.ForeColor=Color.WhiteSmoke;f.Text="Planner  ·  Πελάτες";f.StartPosition=FormStartPosition.CenterScreen;f.ClientSize=new Size(w,h);f.AutoScaleMode=AutoScaleMode.Dpi;f.AutoScroll=true;
- }
- static T Add<T>(Control parent,T c,int x,int y,int w,int h,string text) where T:Control{
- c.SetBounds(x,y,w,h);c.Text=text;parent.Controls.Add(c);return c;
- }
- static Label L(Control p,string s,int x,int y,int w,int h,float size=10,bool bold=false){
- return Add(p,new Label{Font=new Font("Segoe UI",size,bold?FontStyle.Bold:FontStyle.Regular),AutoEllipsis=true,TextAlign=ContentAlignment.MiddleLeft,UseMnemonic=false},x,y,w,h,s);
- }
- static Button B(Control p,string s,int x,int y,int w,Action action,bool primary=false){
- var b=Add(p,new Button{FlatStyle=FlatStyle.Flat,BackColor=primary?purple:Color.FromArgb(47,51,73),Cursor=Cursors.Hand,UseMnemonic=false},x,y,w,36,s);
- b.FlatAppearance.BorderSize=0;b.Click+=(o,e)=>action();return b;
- }
- static TextBox Box(Control p,int x,int y,int w,string s=""){
- return Add(p,new TextBox{BackColor=panel,ForeColor=Color.White,Font=new Font("Segoe UI",12),BorderStyle=BorderStyle.FixedSingle},x,y,w,32,s);
- }
- static ComboBox SelectBox(Control p,int x,int y,int w,params string[] items){
- var c=Add(p,new ComboBox{DropDownStyle=ComboBoxStyle.DropDownList,FlatStyle=FlatStyle.Flat,BackColor=panel,ForeColor=Color.White},x,y,w,30,"");c.Items.AddRange(items);c.SelectedIndex=0;return c;
- }
- static void Clear(Control p){while(p.Controls.Count>0)p.Controls[0].Dispose();}
- static void Error(Exception e){MessageBox.Show(e.Message,"Planner",MessageBoxButtons.OK,MessageBoxIcon.Warning);}
- async Task<T> Call<T>(string path,object body=null){
- using(var web=new WebClient{Encoding=Encoding.UTF8}){
- web.Headers["Content-Type"]="application/json";
- if(token!="")web.Headers["Authorization"]="Bearer "+token;
- var json=new JavaScriptSerializer{MaxJsonLength=8000000};
- try{
- string data=body==null?await web.DownloadStringTaskAsync(Api+path):await web.UploadStringTaskAsync(Api+path,path=="login"?"POST":"PUT",json.Serialize(body));
- return json.Deserialize<T>(data);
- }catch(WebException e){
- var r=e.Response as HttpWebResponse;
- int code=r==null?0:(int)r.StatusCode;
- if(code==401)throw new UnauthorizedAccessException(path=="login"?"Έλεγξε το όνομα και τον κωδικό.":"Η σύνδεση έληξε. Συνδέσου ξανά.");
- if(code==409)throw new Exception("Η σημείωση άλλαξε σε άλλο PC. Αντέγραψε το κείμενό σου και κάνε ανανέωση.");
- if(code==404)throw new Exception("Η υπηρεσία σημειώσεων δεν έχει ενεργοποιηθεί ακόμη στο Planner.");
- if(code==429)throw new Exception("Πολλές προσπάθειες. Δοκίμασε αργότερα.");
- throw new Exception("Αδυναμία επικοινωνίας με το Planner. "+e.Message);
- }
- }}
- void Forget(){token=user="";rows.Clear();if(File.Exists(session))File.Delete(session);}
- void Header(){
- L(this,"Planner",26,15,134,45,21,true);
- L(this,"v"+Ver,162,25,70,30).ForeColor=muted;
- B(this,"Έλεγχος για ενημερώσεις",ClientSize.Width-245,21,209,UpdateApp).Anchor=AnchorStyles.Top|AnchorStyles.Right;
- }
- void Login(){
- timer.Stop();Clear(this);Header();
- var box=Add(this,new Panel{BackColor=panel},(ClientSize.Width-420)/2,(ClientSize.Height-410)/2,420,410,"");box.Anchor=AnchorStyles.None;
- L(box,"Σημειώσεις πελατών",32,24,360,46,19,true);
- L(box,"Συνδέσου με τον λογαριασμό σου στο Planner.",34,73,365,30).ForeColor=muted;
- L(box,"Όνομα χρήστη",34,119,330,24);var name=Box(box,35,146,350);
- L(box,"Κωδικός",34,193,330,24);var pass=Box(box,35,221,350);pass.UseSystemPasswordChar=true;
- var remember=Add(box,new CheckBox(),35,270,330,28,"Να με θυμάσαι");
- AcceptButton=B(box,"Σύνδεση",35,330,350,async ()=>{
- if(busy||name.Text.Trim()==""||pass.Text=="")return;
- Enabled=false;busy=true;
- try{
- var r=await Call<Reply>("login",new{username=name.Text.Trim(),password=pass.Text,accountVersion=3});
- token=r.token;user=r.username;
- if(remember.Checked)File.WriteAllBytes(session,ProtectedData.Protect(Encoding.UTF8.GetBytes(token),null,DataProtectionScope.CurrentUser));
- else File.Delete(session);
- Home();
- }catch(Exception e){token="";Error(e);}
- finally{busy=false;Enabled=true;}
- if(token!="")await RefreshNotes();
- },true);name.Select();
- }
- void Home(){
- Clear(this);Header();AcceptButton=null;
- L(this,"ΠΕΛΑΤΕΣ    /    "+user,244,23,265,34,10,true).ForeColor=colors[0];
- B(this,"Αποσύνδεση",ClientSize.Width-375,21,116,()=>{if(!busy){Forget();Login();}}).Anchor=AnchorStyles.Top|AnchorStyles.Right;
- L(this,"Αναζήτηση",26,87,95,30).ForeColor=muted;
- search=Box(this,124,87,280);filter=SelectBox(this,416,88,174,"Όλες","Εκκρεμότητες","Ολοκληρωμένες");
- B(this,"Ανανέωση",604,83,100,async ()=>await RefreshNotes());
- B(this,"＋ Νέα σημείωση",ClientSize.Width-201,83,168,()=>Edit(null),true).Anchor=AnchorStyles.Top|AnchorStyles.Right;
- B(this,"Εξαγωγή",ClientSize.Width-133,128,100,()=>{
- if(busy)return;
- using(var save=new SaveFileDialog{FileName="Planner-"+user+".json",Filter="JSON|*.json"}){
- if(save.ShowDialog(this)==DialogResult.OK){
- try{File.WriteAllText(save.FileName,new JavaScriptSerializer{MaxJsonLength=int.MaxValue}.Serialize(rows.Select(x=>x.value).ToArray()),Encoding.UTF8);}catch(Exception ex){Error(ex);}
- }
- }
- }).Anchor=AnchorStyles.Top|AnchorStyles.Right;
- status=L(this,"Συγχρονισμός…",26,134,740,28);status.ForeColor=muted;
- cards=Add(this,new FlowLayoutPanel{AutoScroll=true},20,174,ClientSize.Width-40,ClientSize.Height-190,"");cards.Anchor=AnchorStyles.Top|AnchorStyles.Bottom|AnchorStyles.Left|AnchorStyles.Right;
- search.TextChanged+=(o,e)=>Render();filter.SelectedIndexChanged+=(o,e)=>Render();timer.Start();
- }
- void Render(){
- cards.SuspendLayout();Clear(cards);
- foreach(var r in rows.OrderByDescending(x=>x.value.pin).ThenBy(x=>x.value.done).ThenByDescending(x=>x.value.updated)){
- var n=r.value;
- if((filter.SelectedIndex==1&&n.done)||(filter.SelectedIndex==2&&!n.done)||(n.client+" "+n.note).IndexOf(search.Text.Trim(),StringComparison.CurrentCultureIgnoreCase)<0)continue;
- var card=new Panel{Width=292,Height=222,Margin=new Padding(8),BackColor=panel};cards.Controls.Add(card);
- var accent=colors[n.color];
- L(card,"",0,0,292,4).BackColor=accent;
- L(card,(n.pin?"★   ":"")+(n.done?"Ολοκληρώθηκε":"Εκκρεμότητα")+"   ·   "+new DateTime(1970,1,1,0,0,0,DateTimeKind.Utc).AddMilliseconds(n.updated).ToLocalTime().ToString("dd/MM  HH:mm"),14,12,270,23,9,true).ForeColor=accent;
- var title=L(card,n.client,14,39,265,34,14,true);
- var body=L(card,n.note,15,79,261,83);body.TextAlign=ContentAlignment.TopLeft;body.ForeColor=muted;
- foreach(var c in new[]{title,body}){c.Cursor=Cursors.Hand;c.Click+=(o,e)=>Edit(r);}
- B(card,n.pin?"★":"☆",14,173,42,async ()=>await Change(r,true)).ForeColor=accent;
- B(card,n.done?"Επαναφορά":"Ολοκλήρωση",62,173,119,async ()=>await Change(r,false));
- B(card,"Άνοιγμα",187,173,90,()=>Edit(r));
- }
- if(cards.Controls.Count==0)L(cards,rows.Count==0?"Δεν υπάρχουν σημειώσεις. Πάτησε «Νέα σημείωση» για να ξεκινήσεις.":"Δεν βρέθηκαν σημειώσεις.",0,0,650,55).ForeColor=muted;
- cards.ResumeLayout();
- }
- async Task RefreshNotes(){
- if(busy||token=="")return;busy=true;
- try{
- var result=new List<Row>();string after="";
- do{var page=await Call<Reply>("work?after="+after);result.AddRange(page.records);after=page.next;}while(!String.IsNullOrEmpty(after));
- rows=result;Render();Synced();
- }catch(UnauthorizedAccessException e){Forget();Login();Error(e);}
- catch(Exception e){status.Text=e.Message;}
- finally{busy=false;}
- }
- void Synced(){status.Text=rows.Count(x=>!x.value.done)+" εκκρεμότητες    ·    "+rows.Count+" σημειώσεις    ·    Αποθηκευμένα στο Planner    "+DateTime.Now.ToString("HH:mm");}
- async Task<bool> Save(Row old,Note value){
- if(busy)return false;busy=true;
- try{
- var row=await Call<Row>("work",new{key=old==null?Guid.NewGuid().ToString("N"):old.key,@base=old==null?null:old.version,value});
- if(old==null){search.Clear();filter.SelectedIndex=0;}if(old!=null)rows.Remove(old);if(value!=null)rows.Add(row);
- Render();Synced();return true;
- }catch(Exception e){status.Text="Η αλλαγή δεν αποθηκεύτηκε.";Error(e);return false;}
- finally{busy=false;}
- }
- async Task Change(Row r,bool pin){
- var n=r.value;
- await Save(r,new Note{client=n.client,note=n.note,color=n.color,pin=pin?!n.pin:n.pin,done=pin?n.done:!n.done});
- }
- void Edit(Row r){
- if(busy){status.Text="Συγχρονισμός… Δοκίμασε σε λίγο.";return;}
- timer.Stop();
- using(var f=new Form()){
- Style(f,520,490);f.StartPosition=FormStartPosition.CenterParent;f.FormBorderStyle=FormBorderStyle.FixedDialog;f.MaximizeBox=false;
- var n=r==null?new Note():r.value;
- L(f,"Πελάτης ή εταιρεία",24,14,450,30,12,true);var name=Box(f,26,52,466,n.client);name.MaxLength=200;
- L(f,"Τι ζήτησε ο πελάτης;",24,101,450,30);
- var body=Box(f,26,136,466,n.note);body.Multiline=true;body.Height=214;body.ScrollBars=ScrollBars.Vertical;body.MaxLength=20000;
- var color=SelectBox(f,26,371,170,"Λιλά","Κίτρινο","Μπλε","Μέντα","Κοραλλί");color.SelectedIndex=n.color;
- var pin=Add(f,new CheckBox{Checked=n.pin},218,369,140,30,"Καρφίτσωμα");
- var done=Add(f,new CheckBox{Checked=n.done},359,369,150,30,"Ολοκληρώθηκε");
- f.FormClosing+=(o,e)=>{if(busy)e.Cancel=true;};
- if(r!=null)B(f,"Διαγραφή",26,430,105,async ()=>{
- if(MessageBox.Show("Να διαγραφεί η σημείωση;","Planner",MessageBoxButtons.YesNo)==DialogResult.Yes){f.Enabled=false;if(await Save(r,null))f.Close();else f.Enabled=true;}
- }).ForeColor=colors[4];
- B(f,"Ακύρωση",232,430,108,()=>f.Close());
- B(f,"Αποθήκευση",350,430,142,async ()=>{
- if(name.Text.Trim()==""||body.Text.Trim()==""){MessageBox.Show("Συμπλήρωσε πελάτη και σημείωση.");return;}
- f.Enabled=false;
- if(await Save(r,new Note{client=name.Text.Trim(),note=body.Text.Trim(),color=color.SelectedIndex,pin=pin.Checked,done=done.Checked}))f.Close();else f.Enabled=true;
- },true);
- f.ShowDialog(this);
- }timer.Start();
- }
 
- async void UpdateApp(){
- if(busy)return;busy=true;Enabled=false;
- string path=Application.ExecutablePath,temp=path+"."+Guid.NewGuid().ToString("N")+".download";
- using(var progress=new Form()){
- Style(progress,420,108);progress.ControlBox=false;progress.StartPosition=FormStartPosition.CenterParent;
- var line=L(progress,"Έλεγχος έκδοσης…",15,10,380,36);
- var bar=Add(progress,new ProgressBar(),17,58,380,18,"");progress.Show(this);
- try{
- using(var web=new WebClient{Encoding=Encoding.UTF8}){
- web.Headers["User-Agent"]="PlannerDesktop/"+Ver;
- var releases=new JavaScriptSerializer().Deserialize<Release[]>(await web.DownloadStringTaskAsync("https://api.github.com/repos/"+Repo+"/releases?per_page=100"));
- var rel=releases.OrderByDescending(x=>x.published_at).FirstOrDefault(x=>x.tag_name.StartsWith("desktop-v",StringComparison.Ordinal)&&System.Text.RegularExpressions.Regex.IsMatch(x.tag_name,@"^desktop-v\d+\.\d+\.\d+$")&&!x.prerelease&&!x.draft);
- if(rel==null)throw new Exception("Δεν υπάρχει ακόμη δημοσιευμένη έκδοση Desktop.");
- var v=new Version(rel.tag_name.Substring(9));
- if(v<=new Version(Ver)){MessageBox.Show("Έχεις την τελευταία έκδοση, v"+Ver);return;}
- var asset=rel.assets.Single(a=>a.name=="Planner.exe");
- if(asset.browser_download_url!="https://github.com/"+Repo+"/releases/download/"+rel.tag_name+"/Planner.exe"||asset.size<1000||asset.size>50000000||String.IsNullOrEmpty(asset.digest))throw new Exception("Αδυναμία επαλήθευσης έκδοσης.");
- if(MessageBox.Show("Να εγκατασταθεί η έκδοση "+v+";","Planner",MessageBoxButtons.YesNo)!=DialogResult.Yes)return;
- web.DownloadProgressChanged+=(o,e)=>{if(!progress.IsDisposed){bar.Value=Math.Max(0,Math.Min(100,e.ProgressPercentage));line.Text="Λήψη v"+v+"   "+bar.Value+"%";}};
- await web.DownloadFileTaskAsync(asset.browser_download_url,temp);
- using(var sha=SHA256.Create()){
- if(new FileInfo(temp).Length!=asset.size||asset.digest!="sha256:"+BitConverter.ToString(sha.ComputeHash(File.ReadAllBytes(temp))).Replace("-","").ToLowerInvariant())throw new Exception("Αποτυχία ελέγχου SHA-256.");
- }
- line.Text="Εγκατάσταση…";
- string backup=path+"."+Guid.NewGuid().ToString("N")+".old";
- File.Move(path,backup);
- try{File.Move(temp,path);Process.Start(path);}
- catch{if(File.Exists(path))File.Move(path,temp);File.Move(backup,path);throw;}
- busy=false;Application.Exit();
- }
- }catch(Exception e){Error(e);}
- finally{busy=false;if(!IsDisposed)Enabled=true;try{File.Delete(temp);}catch(IOException){}}
- }}
- Planner(){
- Style(this,1010,690);MinimumSize=new Size(942,590);
- FormClosing+=(o,e)=>{if(busy&&e.CloseReason==CloseReason.UserClosing)e.Cancel=true;};
- timer.Tick+=async(o,e)=>{if(WindowState!=FormWindowState.Minimized)await RefreshNotes();};
- Shown+=async(o,e)=>{
- Login();
- if(!File.Exists(session))return;
- busy=true;Enabled=false;
- try{
- token=Encoding.UTF8.GetString(ProtectedData.Unprotect(File.ReadAllBytes(session),null,DataProtectionScope.CurrentUser));
- user=(await Call<Reply>("session")).username;Home();
- }catch(UnauthorizedAccessException){Forget();}
- catch(Exception ex){token="";Error(ex);}
- finally{busy=false;Enabled=true;}
- if(token!="")await RefreshNotes();
- };
- }
- [STAThread] static void Main(){
- ServicePointManager.SecurityProtocol=SecurityProtocolType.Tls12;
- Directory.CreateDirectory(dir);Application.EnableVisualStyles();Application.SetCompatibleTextRenderingDefault(false);
- Application.Run(new Planner());
- }
+// Keep the wire field "client" so previous versions share these notes.
+sealed partial class Planner {
+    const string Api="https://planner.asmylonas8.workers.dev/api/";
+    const string Repo="Andrew201456/Planner";
+    static readonly Version VersionNumber = Assembly.GetExecutingAssembly().GetName().Version;
+    static readonly string Ver = VersionNumber.ToString(3);
+    static readonly string dir=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"PlannerDesktop");
+    static readonly string session=Path.Combine(dir,"session.bin");
+    static readonly string[] ColorsHex={"#B29AFC","#FFCB79","#7BBBFF","#6DE0BF","#FF8E9E"};
+    static readonly string[] ColorNames={"Λιλά","Κίτρινο","Μπλε","Μέντα","Κοραλλί"};
+    static readonly string[] Sections={"Όλες οι σημειώσεις","Καρφιτσωμένες","Εκκρεμότητες","Ολοκληρωμένες"};
+    static readonly string[] Symbols={"notes","pin","clock","check"};
+    readonly DispatcherTimer timer=new DispatcherTimer{Interval=TimeSpan.FromMinutes(1)};
+    readonly Window window;
+    string token="", user="";
+    List<Row> rows=new List<Row>();
+    bool busy, loading, loaded, listMode, updating, changed;
+    int section, filter=-1, editColor;
+    Row editing;
+    T Get<T>(string name) where T:class {return (T)window.FindName(name);}
+    Button Btn(string name){return Get<Button>(name);}
+    TextBlock Label(string name){return Get<TextBlock>(name);}
+    TextBox Input(string name){return Get<TextBox>(name);}
+    void Show(string name,bool on){Get<UIElement>(name).Visibility=on?Visibility.Visible:Visibility.Collapsed;}
+    bool Visible(string name){return Get<UIElement>(name).Visibility==Visibility.Visible;}
+    static SolidColorBrush Ink(string hex){
+        var b=new SolidColorBrush((Color)ColorConverter.ConvertFromString(hex));b.Freeze();return b;
+    }
+    void Message(string s){MessageBox.Show(window,s,"Planner",MessageBoxButton.OK,MessageBoxImage.Information);}
+    static void Fade(UIElement item){
+        if(SystemParameters.ClientAreaAnimation)
+            item.BeginAnimation(UIElement.OpacityProperty,new DoubleAnimation(0,1,TimeSpan.FromMilliseconds(165)){FillBehavior=FillBehavior.Stop});
+    }
+
+    static readonly Dictionary<string,string> Paths=new Dictionary<string,string>{
+        {"plus","M12 5 V19 M5 12 H19"},
+        {"search","M17.5 10.5 A7 7 0 1 1 3.5 10.5 A7 7 0 1 1 17.5 10.5 M16 16 L21 21"},
+        {"notes","M6 3 H18 Q20 3 20 5 V15 L14 21 H6 Q4 21 4 19 V5 Q4 3 6 3 Z M14 21 V16 Q14 15 15 15 H20 M8 8 H16 M8 12 H13"},
+        {"pin","M14 3 L21 10 L18 10 L14 15 L14 19 L5 10 L9 10 L14 6 Z M9.5 14.5 L3 21"},
+        {"clock","M21 12 A9 9 0 1 1 3 12 A9 9 0 1 1 21 12 M12 7 V12 L15 14"},
+        {"check","M21 12 A9 9 0 1 1 3 12 A9 9 0 1 1 21 12 M8 12 L11 15 L16.5 9.5"},
+        {"tick","M5 12 L10 17 L19 7"},
+        {"export","M12 3 V15 M7 10 L12 15 L17 10 M4 15 V19 Q4 21 6 21 H18 Q20 21 20 19 V15"},
+        {"update","M3 10 A9 9 0 1 1 4.5 17 M3 5 V10 H8 M12 16 V8 M9 11 L12 8 L15 11"},
+        {"refresh","M3 10 A9 9 0 0 1 19 6 L21 10 M21 5 V10 H16 M21 14 A9 9 0 0 1 5 18 L3 14 M3 19 V14 H8"},
+        {"out","M10 4 H5 Q3 4 3 6 V18 Q3 20 5 20 H10 M10 12 H21 M17 8 L21 12 L17 16"},
+        {"grid","M4 4 H10 V10 H4 Z M14 4 H20 V10 H14 Z M4 14 H10 V20 H4 Z M14 14 H20 V20 H14 Z"},
+        {"list","M4 6 H5 M9 6 H20 M4 12 H5 M9 12 H20 M4 18 H5 M9 18 H20"},
+        {"min","M5 12 H19"},{"max","M5 5 H19 V19 H5 Z"},{"restore","M5 9 H15 V19 H5 Z M9 6 V5 H19 V15 H18"},
+        {"close","M5 5 L19 19 M5 19 L19 5"},
+        {"user","M16 8 A4 4 0 1 1 8 8 A4 4 0 1 1 16 8 M4 20 Q4 14 12 14 Q20 14 20 20"},
+        {"lock","M5 10 H19 V21 H5 Z M8 10 V7 A4 4 0 0 1 16 7 V10 M12 14 V17"},
+        {"trash","M3 6 H21 M9 6 V3 H15 V6 M6 6 L7 21 H17 L18 6 M10 10 V17 M14 10 V17"}
+    };
+    static FrameworkElement Icon(string id,double size){
+        var p=new System.Windows.Shapes.Path{
+            Data=Geometry.Parse(Paths[id]),StrokeThickness=1.8,StrokeStartLineCap=PenLineCap.Round,
+            StrokeEndLineCap=PenLineCap.Round,StrokeLineJoin=PenLineJoin.Round
+        };
+        p.SetBinding(System.Windows.Shapes.Shape.StrokeProperty,new System.Windows.Data.Binding("Foreground"){
+            RelativeSource=new System.Windows.Data.RelativeSource(System.Windows.Data.RelativeSourceMode.FindAncestor,typeof(Control),1)});
+        return new Viewbox{Width=size,Height=size,Child=new Grid{Width=24,Height=24,Children={p}}};
+    }
+    static FrameworkElement Caption(string icon,string title,double size=18){
+        var line=new StackPanel{Orientation=Orientation.Horizontal,VerticalAlignment=VerticalAlignment.Center};
+        line.Children.Add(Icon(icon,size));
+        line.Children.Add(new TextBlock{Text=title,Margin=new Thickness(9,0,0,0),VerticalAlignment=VerticalAlignment.Center});
+        return line;
+    }
+    void Click(string name, Action fn){
+        var b=Btn(name);
+        if(b.ToolTip!=null)System.Windows.Automation.AutomationProperties.SetName(b,b.ToolTip.ToString());
+        b.Click+=(s,e)=>fn();
+    }
+    void Chrome(){
+        var max=window.WindowState==WindowState.Maximized;
+        Get<Border>("Root").Margin=max?new Thickness(7):new Thickness(0);
+        Btn("Max").Content=Icon(max?"restore":"max",16);
+        Btn("Max").ToolTip=max?"Επαναφορά":"Μεγιστοποίηση";
+    }
+    public Planner(){
+        var asm=Assembly.GetExecutingAssembly();
+        using(var stream=asm.GetManifestResourceStream("Planner.xaml"))window=(Window)XamlReader.Load(stream);
+        using(var stream=asm.GetManifestResourceStream("Planner.png")){
+            var bitmap=BitmapFrame.Create(stream,BitmapCreateOptions.None,BitmapCacheOption.OnLoad);
+            window.Icon=Get<Image>("Logo").Source=Get<Image>("LoginLogo").Source=bitmap;
+        }
+        window.Height=Math.Min(window.Height,SystemParameters.WorkArea.Height-20);
+        window.Width=Math.Min(window.Width,SystemParameters.WorkArea.Width-20);
+        Btn("Min").Content=Icon("min",17);Btn("Exit").Content=Icon("close",17);
+        Btn("Exit").MouseEnter+=(s,e)=>Btn("Exit").Background=Ink("#C34459");
+        Btn("Exit").MouseLeave+=(s,e)=>Btn("Exit").Background=Brushes.Transparent;
+        Chrome();
+        Click("Min",()=>window.WindowState=WindowState.Minimized);
+        Click("Max",()=>window.WindowState=window.WindowState==WindowState.Maximized?WindowState.Normal:WindowState.Maximized);
+        Click("Exit",()=>window.Close());
+        window.StateChanged+=(s,e)=>Chrome();
+        window.Closing+=(s,e)=>{if(busy || updating || (Visible("Overlay")&&!Discard()))e.Cancel=true;};
+        window.Closed+=(s,e)=>timer.Stop();
+        window.PreviewKeyDown+=Keyboard;
+        Get<ContentControl>("SearchIcon").Content=Icon("search",19);
+        Get<ContentControl>("UserIcon").Content=Icon("user",20);
+        Get<ContentControl>("KeyIcon").Content=Icon("lock",20);
+        Btn("ResetSearch").Content=Icon("close",16);
+        Btn("CloseEdit").Content=Icon("close",18);
+        Btn("Create").Content=Caption("plus","Νέα σημείωση",21);
+        Btn("Create").ToolTip="Νέα σημείωση (Ctrl+N)";
+        Btn("Delete").Content=Caption("trash","Διαγραφή");
+        Btn("Logout").Content=Icon("out",19);
+        Btn("Tiles").Content=Icon("grid",19);
+        Btn("List").Content=Icon("list",19);
+        Btn("Refresh").Content=Caption("refresh","Συγχρονισμός",16);
+        Btn("Export").Content=Caption("export","Εξαγωγή");
+        var update=new DockPanel();
+        var v=new TextBlock{Text="v"+Ver,Foreground=Ink("#98A3C4"),VerticalAlignment=VerticalAlignment.Center,FontSize=11};
+        DockPanel.SetDock(v,Dock.Right);update.Children.Add(v);update.Children.Add(Caption("update","Ενημερώσεις"));
+        Btn("Updates").Content=update;Btn("Updates").ToolTip="Έλεγχος για ενημερώσεις";
+        Btn("LoginUpdate").Content=Caption("update","Έλεγχος για ενημερώσεις   ·   v"+Ver,16);
+        Click("Login",()=>Login(false));Click("Logout",Logout);
+        Click("Export",Export);Click("Updates",UpdateApp);Click("LoginUpdate",UpdateApp);
+        Click("Refresh",async ()=>await Sync());
+        Click("Create",()=>Edit(null));Click("Start",()=>{if(!loaded)Retry();else if(rows.Count==0)Edit(null);else Reset();});
+        Click("Tiles",()=>SetMode(false));Click("List",()=>SetMode(true));
+        Click("ResetSearch",()=>{Input("Search").Clear();Input("Search").Focus();});
+        Click("Cancel",CloseEdit);Click("CloseEdit",CloseEdit);
+        Click("Save",SaveEditor);Click("Delete",Delete);
+        Input("Search").TextChanged+=(s,e)=>{
+            var empty=Input("Search").Text.Length==0;
+            Show("Hint",empty);Show("Shortcut",empty);Show("ResetSearch",!empty);
+            Render();
+        };
+        foreach(string key in new[]{"Subject","Body"}){
+            Input(key).TextChanged+=(s,e)=>{changed=true;Show(key=="Subject"?"TitleHint":"BodyHint",Input(key).Text.Length==0);};
+        }
+        foreach(string key in new[]{"Pin","Done"})Get<CheckBox>(key).Click+=(s,e)=>changed=true;
+        Get<ScrollViewer>("Scroll").SizeChanged+=(s,e)=>{if(e.WidthChanged)Fit();};
+        Get<Grid>("Empty").SizeChanged+=(s,e)=>{
+            Get<Viewbox>("Art").Height=Math.Max(75,Math.Min(216,e.NewSize.Height-157));
+        };
+        timer.Tick+=async(s,e)=>{if(window.WindowState!=WindowState.Minimized)await Sync();};
+        SetMode(false);
+        window.ContentRendered+=(s,e)=>{if(File.Exists(session))Login(true);else Input("Name").Focus();};
+    }
+
+    void Keyboard(object sender,KeyEventArgs e){
+        if(updating||busy||!Visible("Dashboard"))return;
+        bool ctrl=System.Windows.Input.Keyboard.Modifiers==ModifierKeys.Control;
+        if(Visible("Overlay")){
+            if(e.Key==Key.Escape)CloseEdit();
+            else if(ctrl&&e.Key==Key.Enter)SaveEditor();
+            else return;
+        }else if(ctrl&&e.Key==Key.N)Edit(null);
+        else if(ctrl&&(e.Key==Key.F||e.Key==Key.K)){Input("Search").Focus();Input("Search").SelectAll();}
+        else if(e.Key==Key.Escape)Reset();
+        else if(e.Key==Key.F5)Retry();
+        else return;
+        e.Handled=true;
+    }
+    async Task<T> Call<T>(string path,object body=null){
+    using(var web=new WebClient{Encoding=Encoding.UTF8}){
+    web.Headers["Content-Type"]="application/json";
+    if(token!="")web.Headers["Authorization"]="Bearer "+token;
+    var json=new JavaScriptSerializer{MaxJsonLength=8000000};
+    try{
+    string data=body==null?await web.DownloadStringTaskAsync(Api+path):await web.UploadStringTaskAsync(Api+path,path=="login"?"POST":"PUT",json.Serialize(body));
+    return json.Deserialize<T>(data);
+    }catch(WebException e){
+    var r=e.Response as HttpWebResponse;
+    int code=r==null?0:(int)r.StatusCode;
+    if(code==401)throw new UnauthorizedAccessException(path=="login"?"Έλεγξε το όνομα και τον κωδικό.":"Η σύνδεση έληξε. Συνδέσου ξανά.");
+    if(code==409)throw new Exception("Η σημείωση άλλαξε σε άλλο PC. Αντέγραψε το κείμενό σου και κάνε ανανέωση.");
+    if(code==404)throw new Exception("Η υπηρεσία σημειώσεων δεν έχει ενεργοποιηθεί ακόμη στο Planner.");
+    if(code==429)throw new Exception("Πολλές προσπάθειες. Δοκίμασε αργότερα.");
+    throw new Exception("Αδυναμία επικοινωνίας με το Planner. "+e.Message);
+    }
+    }}
+   
+    void Alert(string name,string text){
+        Label(name).Text=text;Show(name,text.Length>0);
+    }
+    void Logout(){
+        if(busy||loading||updating)return;
+        try{File.Delete(session);}catch(Exception ex){Message(ex.Message);return;}
+        timer.Stop();token=user="";rows.Clear();loaded=false;
+        Show("Dashboard",false);Show("SignIn",true);
+        Label("Username").Text=Label("Avatar").Text="";
+        Input("Name").Clear();Get<PasswordBox>("Pass").Clear();
+        Get<CheckBox>("Remember").IsChecked=false;
+        Reset();Input("Name").Focus();
+    }
+    async void Login(bool restore){
+        if(!Visible("SignIn")||busy||updating)return;
+        var name=Input("Name").Text.Trim();var pass=Get<PasswordBox>("Pass");
+        if(!restore&&(name==""||pass.Password=="")){Alert("LoginError","Συμπλήρωσε όνομα χρήστη και κωδικό.");return;}
+        busy=true;Alert("LoginError","");Get<Grid>("SignIn").IsEnabled=false;
+        Btn("Login").Content="Σύνδεση…";
+        try{
+            if(restore){
+                token=Encoding.UTF8.GetString(ProtectedData.Unprotect(File.ReadAllBytes(session),null,DataProtectionScope.CurrentUser));
+                user=(await Call<Reply>("session")).username;
+            }else{
+                var result=await Call<Reply>("login",new{username=name,password=pass.Password,accountVersion=3});
+                token=result.token;user=result.username;
+                if(Get<CheckBox>("Remember").IsChecked==true)
+                    File.WriteAllBytes(session,ProtectedData.Protect(Encoding.UTF8.GetBytes(token),null,DataProtectionScope.CurrentUser));
+                else File.Delete(session);
+            }
+            pass.Clear();
+        }catch(Exception ex){
+            token=user="";
+            Alert("LoginError",ex.Message);
+            return;
+        }finally{
+            Get<Grid>("SignIn").IsEnabled=true;busy=false;Btn("Login").Content="Σύνδεση";
+        }
+        Home();await Sync();
+    }
+    void Home(){
+        Label("Username").Text=user;Label("Username").ToolTip=user;
+        Label("Avatar").Text=user.Substring(0,1).ToUpperInvariant();
+        Show("SignIn",false);Show("Dashboard",true);Reset();Fade(Get<Grid>("Dashboard"));timer.Start();
+    }
+    void Status(string text,string color){
+        Label("Status").Text=text;Label("Status").ToolTip=text;
+        Get<System.Windows.Shapes.Ellipse>("StateDot").Fill=Ink(color);
+    }
+    void Synced(){Status("Συγχρονίστηκε στις "+DateTime.Now.ToString("HH:mm"),"#72DEC3");}
+    async void Retry(){await Sync();}
+    async Task Sync(){
+        if(token==""||busy||updating||loading||Visible("Overlay"))return;
+        loading=true;Btn("Refresh").IsEnabled=Btn("Logout").IsEnabled=false;
+        Status("Συγχρονισμός…","#80ACFF");
+        if(!loaded)Render();
+        try{
+            var result=new List<Row>();string after="";
+            do{
+                var page=await Call<Reply>("work?after="+after);
+                result.AddRange(page.records);after=page.next;
+            }while(!String.IsNullOrEmpty(after));
+            bool update=!loaded||result.Count!=rows.Count||
+                !result.Select(r=>r.version).SequenceEqual(rows.OrderBy(r=>r.key,StringComparer.Ordinal).Select(r=>r.version));
+            rows=result;loaded=true;Synced();
+            if(update)Render(false);
+        }catch(UnauthorizedAccessException ex){
+            loading=false;Logout();Alert("LoginError",ex.Message);
+        }catch(Exception ex){
+            Status(ex.Message,"#FF9F9F");
+        }finally{
+            loading=false;Btn("Refresh").IsEnabled=Btn("Logout").IsEnabled=true;
+            if(!loaded)Render();
+        }
+    }
+    void Export(){
+        if(!loaded||busy)return;
+        var file=new SaveFileDialog{FileName="Planner-"+user+".json",Filter="JSON|*.json"};
+        if(file.ShowDialog(window)==true){
+            try{File.WriteAllText(file.FileName,new JavaScriptSerializer{MaxJsonLength=int.MaxValue}
+                .Serialize(rows.Select(x=>x.value).ToArray()),Encoding.UTF8);}
+            catch(Exception ex){Message(ex.Message);}
+        }
+    }
+    void Reset(){
+        section=0;filter=-1;
+        if(Input("Search").Text.Length>0)Input("Search").Clear();else Render();
+    }
+    void Navigation(){
+        var nav=Get<StackPanel>("Navigation");nav.Children.Clear();
+        int[] counts={rows.Count,rows.Count(r=>r.value.pin),rows.Count(r=>!r.value.done),rows.Count(r=>r.value.done)};
+        for(int i=0;i<Sections.Length;i++){
+            int index=i;
+            var line=new DockPanel();
+            var badge=new TextBlock{Text=counts[i].ToString(),FontSize=12,VerticalAlignment=VerticalAlignment.Center,
+                Foreground=Ink(section==i?"#BFCBFF":"#93A0BD")};
+            DockPanel.SetDock(badge,Dock.Right);line.Children.Add(badge);
+            line.Children.Add(Caption(Symbols[i],i==0?"Όλες":Sections[i],19));
+            var btn=new Button{Content=line,Height=40,Padding=new Thickness(11,0,13,0),
+                HorizontalContentAlignment=HorizontalAlignment.Stretch,Margin=new Thickness(0,1,0,1)};
+            if(section==i){
+                btn.Background=Ink("#2A3456");btn.Foreground=Ink("#C1D0FF");btn.BorderBrush=Ink("#35446D");
+            }else btn.FontWeight=FontWeights.Normal;
+            btn.Click+=(s,e)=>{section=index;filter=-1;Render();};
+            nav.Children.Add(btn);
+        }
+        Palette(false);
+    }
+    void Palette(bool editor){
+        var panel=Get<StackPanel>(editor?"EditColors":"Palette");
+        panel.Children.Clear();
+        for(int i=0;i<ColorNames.Length;i++){
+            int idx=i;
+            bool chosen=(editor?editColor:filter)==i;
+            var color=Ink(ColorsHex[i]);
+            var dot=new Border{Background=color,CornerRadius=new CornerRadius(14),Width=editor?23:18,Height=editor?23:18};
+            if(chosen){
+                var mark=new ContentControl{Content=Icon("tick",16),Foreground=Ink("#131928"),
+                    VerticalAlignment=VerticalAlignment.Center,HorizontalAlignment=HorizontalAlignment.Center};
+                dot.Child=mark;
+            }
+            var b=new Button{Padding=new Thickness(0),Width=34,Height=33,Content=dot,ToolTip=ColorNames[i],
+                Background=chosen?Ink("#30394F"):Brushes.Transparent};
+            System.Windows.Automation.AutomationProperties.SetName(b,ColorNames[i]);
+            b.Click+=(s,e)=>{
+                if(editor){changed=true;editColor=idx;Palette(true);}
+                else{filter=filter==idx?-1:idx;Render();}
+            };
+            panel.Children.Add(b);
+        }
+    }
+    void SetMode(bool list){
+        listMode=list;
+        foreach(string key in new[]{"Tiles","List"}){
+            bool active=(key=="List")==list;
+            Btn(key).Background=active?Ink("#303D64"):Brushes.Transparent;
+            Btn(key).Foreground=Ink(active?"#BDCFFF":"#98A5BE");
+        }
+        Render();
+    }
+    void Fit(){
+        var panel=Get<WrapPanel>("Cards");
+        // Size from the viewport, never the wrap panel's previous desired width.
+        double width=Get<ScrollViewer>("Scroll").ActualWidth-10;
+        if(width<100)return;
+        int n=listMode?1:Math.Max(1,(int)(width/240));
+        panel.ItemWidth=Math.Floor(width/n);
+    }
+    void Render(bool scrollTop=true){
+        if(!Visible("Dashboard")){
+            Get<WrapPanel>("Cards").Children.Clear();return;
+        }
+        Navigation();
+        var query=Input("Search").Text.Trim();
+        var results=rows.Where(r=>(section==0||section==1&&r.value.pin||section==2&&!r.value.done||section==3&&r.value.done)
+             &&(filter<0||filter==r.value.color)
+             && CultureInfo.CurrentCulture.CompareInfo.IndexOf(r.value.client+" "+r.value.note,query,
+                CompareOptions.IgnoreCase|CompareOptions.IgnoreNonSpace)>=0)
+            .OrderByDescending(r=>r.value.pin).ThenBy(r=>r.value.done).ThenByDescending(r=>r.value.updated).ToList();
+        Label("Heading").Text=query!=""?"Αποτελέσματα":section==0?"Σημειώσεις":Sections[section];
+        Label("Count").Text=results.Count.ToString();Show("CountBadge",results.Count>0);
+        Btn("Export").IsEnabled=loaded&&rows.Count>0;Btn("Create").IsEnabled=loaded;
+        var panel=Get<WrapPanel>("Cards");panel.Children.Clear();
+        bool empty=results.Count==0;
+        Show("Empty",empty);Show("Scroll",!empty);
+        if(empty){
+            bool first=rows.Count==0;
+            Label("EmptyTitle").Text=!loaded?(loading?"Συγχρονισμός…":"Δεν φορτώθηκαν οι σημειώσεις"):
+                first?"Η πρώτη σου σημείωση":"Δεν βρέθηκαν σημειώσεις";
+            Label("EmptyText").Text=!loaded?(loading?"":"Έλεγξε τη σύνδεσή σου και δοκίμασε ξανά."):
+                first?"Κράτησε εδώ ιδέες, αιτήματα και εκκρεμότητες.":"Δοκίμασε άλλη αναζήτηση ή άλλαξε φίλτρο.";
+            Show("Start",loaded||!loading);
+            Btn("Start").Content=!loaded?Caption("refresh","Δοκιμή ξανά"):first?
+                Caption("plus","Δημιουργία σημείωσης",20):Caption("close","Καθαρισμός φίλτρων");
+        }else{
+            foreach(var r in results)panel.Children.Add(Card(r));
+            Fit();
+            if(scrollTop)Get<ScrollViewer>("Scroll").ScrollToTop();
+        }
+    }
+    FrameworkElement Card(Row row){
+        var n=row.value;
+        string tint=ColorsHex[n.color].Substring(1);
+        var accent=Ink("#"+tint);
+        var grid=new Grid{Margin=new Thickness(7),Height=listMode?86:211};
+        var frame=new Border{CornerRadius=new CornerRadius(17),BorderThickness=new Thickness(1),
+            BorderBrush=Ink("#47"+tint),Background=new LinearGradientBrush(Ink("#36"+tint).Color,Ink("#0A"+tint).Color,65)};
+        grid.Children.Add(new Border{Background=Ink("#181D2E"),CornerRadius=new CornerRadius(17)});
+        grid.Children.Add(frame);
+        var content=new Grid();
+        string date=new DateTime(1970,1,1,0,0,0,DateTimeKind.Utc).AddMilliseconds(n.updated).ToLocalTime()
+            .ToString("dd MMM  ·  HH:mm",CultureInfo.GetCultureInfo("el-GR"));
+        var title=new TextBlock{ToolTip=n.client,Text=n.client,TextTrimming=TextTrimming.CharacterEllipsis,FontSize=listMode?17:19,
+            FontWeight=FontWeights.SemiBold,Foreground=Ink(n.done?"#B7BFD6":"#F9FAFF"),
+            VerticalAlignment=VerticalAlignment.Top,Margin=listMode?new Thickness(24,16,212,0):new Thickness(17,48,17,0)};
+        if(n.done)title.TextDecorations=TextDecorations.Strikethrough;
+        var body=new TextBlock{Text=n.note,TextWrapping=listMode?TextWrapping.NoWrap:TextWrapping.Wrap,FontSize=14,
+            LineHeight=21,TextTrimming=TextTrimming.CharacterEllipsis,Foreground=Ink("#C1C9DE"),
+            Margin=listMode?new Thickness(24,45,212,0):new Thickness(17,83,17,46)};
+        var time=new TextBlock{Text=date,Foreground=Ink("#AEB9D2"),FontSize=12,
+            HorizontalAlignment=listMode?HorizontalAlignment.Right:HorizontalAlignment.Left,
+            VerticalAlignment=listMode?VerticalAlignment.Center:VerticalAlignment.Top,
+            Margin=listMode?new Thickness(0,0,101,0):new Thickness(34,17,0,0)};
+        var dot=new Border{CornerRadius=new CornerRadius(6),Background=accent,HorizontalAlignment=HorizontalAlignment.Left,
+            VerticalAlignment=listMode?VerticalAlignment.Center:VerticalAlignment.Top,Width=listMode?4:9,Height=listMode?39:9,
+            Margin=listMode?new Thickness(9,0,0,0):new Thickness(17,21,0,0)};
+        content.Children.Add(dot);content.Children.Add(time);content.Children.Add(title);content.Children.Add(body);
+        var open=new Button{Content=content,Padding=new Thickness(0),Height=grid.Height,
+            HorizontalContentAlignment=HorizontalAlignment.Stretch,VerticalContentAlignment=VerticalAlignment.Stretch};
+        content.Height=grid.Height-2;
+        System.Windows.Automation.AutomationProperties.SetName(open,n.client);
+        open.Click+=(s,e)=>Edit(row);grid.Children.Add(open);
+        grid.MouseEnter+=(s,e)=>frame.BorderBrush=accent;
+        grid.MouseLeave+=(s,e)=>frame.BorderBrush=Ink("#47"+tint);
+        var pin=new Button{Content=Icon("pin",19),ToolTip=n.pin?"Ξεκαρφίτσωμα":"Καρφίτσωμα",Padding=new Thickness(0),
+            Width=34,Height=34,HorizontalAlignment=HorizontalAlignment.Right,VerticalAlignment=listMode?VerticalAlignment.Center:VerticalAlignment.Top,
+            Margin=listMode?new Thickness(0,0,53,0):new Thickness(0,8,10,0),
+            Foreground=n.pin?accent:Ink("#98A3BF"),Background=n.pin?Ink("#20"+tint):Brushes.Transparent};
+        pin.Click+=async(s,e)=>await Toggle(row,true);grid.Children.Add(pin);
+        var check=new Button{Content=listMode?Icon("check",20):Caption("check",n.done?"Ολοκληρώθηκε":"Ολοκλήρωση",17),
+            VerticalAlignment=listMode?VerticalAlignment.Center:VerticalAlignment.Bottom,
+            HorizontalAlignment=listMode?HorizontalAlignment.Right:HorizontalAlignment.Left,Height=32,FontSize=12,
+            Padding=new Thickness(7,0,7,0),Margin=listMode?new Thickness(0,0,11,0):new Thickness(10,0,0,9),
+            Foreground=n.done?Ink("#76E3C5"):Ink("#BAC3DB"),ToolTip=n.done?"Επαναφορά":"Ολοκλήρωση"};
+        check.Click+=async(s,e)=>await Toggle(row,false);grid.Children.Add(check);
+        return grid;
+    }
+
+    void Edit(Row row){
+        if(!loaded||busy||updating||Visible("Overlay"))return;
+        editing=row;
+        var n=row==null?new Note{color=filter<0?0:filter}:row.value;
+        Label("EditTitle").Text=row==null?"Νέα σημείωση":"Επεξεργασία σημείωσης";
+        Input("Subject").Text=n.client??"";Input("Body").Text=n.note??"";
+        foreach(var box in new[]{Input("Subject"),Input("Body")}){box.IsUndoEnabled=false;box.IsUndoEnabled=true;}
+        Input("Body").ScrollToHome();
+        Get<CheckBox>("Pin").IsChecked=n.pin;Get<CheckBox>("Done").IsChecked=n.done;
+        editColor=n.color;Palette(true);changed=false;
+        Show("Delete",row!=null);Alert("EditError","");Show("Overlay",true);
+        Get<Grid>("Dashboard").IsEnabled=false;
+        Fade(Get<Grid>("Overlay"));
+        Input("Subject").Focus();Input("Subject").CaretIndex=Input("Subject").Text.Length;
+    }
+    bool Discard(){
+        return !changed||MessageBox.Show(window,"Να κλείσει η σημείωση χωρίς αποθήκευση;","Planner",MessageBoxButton.YesNo,
+            MessageBoxImage.Question,MessageBoxResult.No)==MessageBoxResult.Yes;
+    }
+    void CloseEdit(){
+        if(busy||!Discard())return;
+        Show("Overlay",false);Get<Grid>("Dashboard").IsEnabled=true;
+        Input("Body").Clear();Input("Subject").Clear();editing=null;changed=false;Btn("Create").Focus();
+    }
+    async void Delete(){
+        if(!busy&&editing!=null&&MessageBox.Show(window,"Να διαγραφεί η σημείωση «"+editing.value.client+"»;","Planner",
+           MessageBoxButton.YesNo,MessageBoxImage.Question,MessageBoxResult.No)==MessageBoxResult.Yes)
+            await Save(editing,null);
+    }
+    async void SaveEditor(){
+        var n=new Note{client=Input("Subject").Text.Trim(),note=Input("Body").Text.Trim(),color=editColor,
+            pin=Get<CheckBox>("Pin").IsChecked==true,done=Get<CheckBox>("Done").IsChecked==true};
+        if(n.client==""||n.note==""){Alert("EditError","Συμπλήρωσε τίτλο και κείμενο.");return;}
+        await Save(editing,n);
+    }
+    async Task Toggle(Row row,bool pin){
+        var n=row.value;
+        await Save(row,new Note{client=n.client,note=n.note,color=n.color,pin=pin?!n.pin:n.pin,done=pin?n.done:!n.done});
+    }
+    async Task Save(Row old,Note value){
+        if(busy||updating)return;
+        if(loading){
+            if(Visible("Overlay"))Alert("EditError","Γίνεται συγχρονισμός. Δοκίμασε ξανά σε λίγο.");
+            else Status("Γίνεται συγχρονισμός. Δοκίμασε ξανά σε λίγο.","#FFCB79");
+            return;
+        }
+        busy=true;
+        bool edit=Visible("Overlay");
+        Get<Grid>("Overlay").IsEnabled=false;
+        Alert("EditError","");Status("Αποθήκευση…","#8C9AFF");
+        try{
+            var row=await Call<Row>("work",new{key=old==null?Guid.NewGuid().ToString("N"):old.key,@base=old==null?null:old.version,value});
+            if(old!=null)rows.RemoveAll(x=>x.key==old.key);
+            if(value!=null)rows.Add(row);
+            Synced();
+        }catch(Exception ex){
+            Status("Η αλλαγή δεν αποθηκεύτηκε.","#FF94AA");
+            if(edit)Alert("EditError",ex.Message);else Message(ex.Message);
+            return;
+        }finally{busy=false;Get<Grid>("Overlay").IsEnabled=true;}
+        if(edit){changed=false;CloseEdit();}
+        if(old==null)Reset();else Render(false);
+    }
+    async void UpdateApp(){
+        if(busy||updating||Visible("Overlay"))return;
+        if(loading){Message("Περίμενε να ολοκληρωθεί ο συγχρονισμός.");return;}
+        updating=true;
+        string path=Assembly.GetExecutingAssembly().Location;
+        string temp=path+"."+Guid.NewGuid().ToString("N")+".download";
+        var line=Label("UpdateLabel");var bar=Get<System.Windows.Controls.ProgressBar>("Bar");
+        line.Text="Έλεγχος έκδοσης…";bar.Value=0;bar.IsIndeterminate=true;
+        Show("Progress",true);Get<Grid>("Dashboard").IsEnabled=Get<Grid>("SignIn").IsEnabled=false;
+        try{
+            using(var web=new WebClient{Encoding=Encoding.UTF8}){
+                web.Headers["User-Agent"]="PlannerDesktop/"+Ver;
+                var releases=new JavaScriptSerializer{MaxJsonLength=8000000}.Deserialize<Release[]>(
+                    await web.DownloadStringTaskAsync("https://api.github.com/repos/"+Repo+"/releases?per_page=100"));
+                var rel=releases.Where(x=>!x.prerelease&&!x.draft&&System.Text.RegularExpressions.Regex.IsMatch(
+                    x.tag_name,@"^desktop-v\d+\.\d+\.\d+$")).OrderByDescending(x=>new Version(x.tag_name.Substring(9))).FirstOrDefault();
+                if(rel==null)throw new Exception("Δεν υπάρχει δημοσιευμένη έκδοση Desktop.");
+                var v=new Version(rel.tag_name.Substring(9));
+                if(v<=new Version(Ver)){Message("Έχεις την τελευταία έκδοση, v"+Ver);return;}
+                var asset=rel.assets.Single(a=>a.name=="Planner.exe");
+                if(asset.browser_download_url!="https://github.com/"+Repo+"/releases/download/"+rel.tag_name+"/Planner.exe"
+                    ||asset.size<1000||asset.size>50000000||String.IsNullOrEmpty(asset.digest))
+                    throw new Exception("Αδυναμία επαλήθευσης έκδοσης.");
+                if(MessageBox.Show(window,"Να εγκατασταθεί η έκδοση "+v+";","Planner",MessageBoxButton.YesNo)!=MessageBoxResult.Yes)return;
+                bar.IsIndeterminate=false;
+                web.DownloadProgressChanged+=(o,e)=>{
+                    bar.Value=Math.Max(0,Math.Min(100,e.ProgressPercentage));
+                    line.Text="Λήψη v"+v+"   "+bar.Value+"%";
+                };
+                await web.DownloadFileTaskAsync(asset.browser_download_url,temp);
+                using(var sha=SHA256.Create()){
+                    if(new FileInfo(temp).Length!=asset.size||
+                        asset.digest!="sha256:"+BitConverter.ToString(sha.ComputeHash(File.ReadAllBytes(temp))).Replace("-","").ToLowerInvariant())
+                        throw new Exception("Αποτυχία ελέγχου SHA-256.");
+                }
+                line.Text="Εγκατάσταση…";
+                string backup=path+"."+Guid.NewGuid().ToString("N")+".old";
+                File.Move(path,backup);
+                try{File.Move(temp,path);Process.Start(path);}
+                catch{if(File.Exists(path))File.Move(path,temp);File.Move(backup,path);throw;}
+                updating=false;window.Close();
+            }
+        }catch(Exception ex){Message(ex.Message);}
+        finally{
+            updating=false;Show("Progress",false);
+            Get<Grid>("Dashboard").IsEnabled=Get<Grid>("SignIn").IsEnabled=true;
+            try{File.Delete(temp);}catch(IOException){}catch(UnauthorizedAccessException){}
+        }
+    }
+
+    [STAThread] static void Main(){
+        ServicePointManager.SecurityProtocol=SecurityProtocolType.Tls12;
+        Directory.CreateDirectory(dir);
+        var app=new Application();
+        app.Run(new Planner().window);
+    }
 }

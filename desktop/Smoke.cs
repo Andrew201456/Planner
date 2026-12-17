@@ -1,0 +1,55 @@
+using System;
+using System.IO;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Media;
+using System.Windows.Media.Imaging;
+sealed partial class Planner {
+    void Snap(string name,int w=1010,int h=690) {
+        var root=Get<Border>("Root");
+        var size=new Size(w,h);
+        root.Measure(size);
+        root.Arrange(new Rect(size));
+        root.UpdateLayout();
+        var bitmap=new RenderTargetBitmap(w,h,96,96,PixelFormats.Pbgra32);
+        bitmap.Render(root);
+        var encoder=new PngBitmapEncoder();
+        encoder.Frames.Add(BitmapFrame.Create(bitmap));
+        using(var file=File.Create(name+".png"))encoder.Save(file);
+    }
+    public static void Check(){
+        var app=new Application();
+        var p=new Planner();
+        p.Snap("login");
+        p.user="demo";p.loaded=true;p.Home();p.timer.Stop();
+        p.Get<Grid>("Dashboard").BeginAnimation(UIElement.OpacityProperty,null);
+        p.Synced();p.Snap("empty");
+        string[] names={"Αίτημα υποστήριξης","Επικοινωνία","Αλλαγές στο e-shop","Αποστολή προσφοράς","Απόθεμα","Τιμολόγηση"};
+        string[] bodies={"Έλεγχος συγχρονισμού με το ERP και δοκιμαστική παραγγελία.","Τηλέφωνο την Παρασκευή για το νέο κατάστημα.","Νέο banner στην αρχική και αλλαγή της σειράς των προϊόντων.","Να στείλω την προσφορά για την κατασκευή του νέου site.","Έλεγχος αρχείου εισαγωγής και ενημέρωση κωδικών.","Επιβεβαίωση στοιχείων και αποστολή παραστατικού."};
+        for(int i=0;i<6;i++)p.rows.Add(new Row{key=i.ToString(),version="v"+i,value=new Note{
+            client=names[i],note=bodies[i],color=(i+2)%5,done=i==5,pin=i<2,updated=1797496000000-i*2503610L}});
+        p.Render();p.Snap("cards");
+        p.SetMode(true);p.Snap("list",830,560);
+        if(p.Get<WrapPanel>("Cards").ItemWidth>p.Get<ScrollViewer>("Scroll").ActualWidth)
+            throw new Exception("Card outside viewport");
+        p.Edit(p.rows[0]);p.Get<Grid>("Overlay").BeginAnimation(UIElement.OpacityProperty,null);
+        p.Snap("editor");
+        p.CloseEdit();
+        p.Input("Search").Text="αποστολη";
+        if(p.Get<WrapPanel>("Cards").Children.Count!=2)throw new Exception("Search failed");
+        p.Reset();p.section=1;p.Render();
+        if(p.Get<WrapPanel>("Cards").Children.Count!=2)throw new Exception("Pins failed");
+        p.section=3;p.Render();
+        if(p.Get<WrapPanel>("Cards").Children.Count!=1)throw new Exception("Filter failed");
+        p.Reset();p.filter=2;p.Render();
+        if(p.Get<WrapPanel>("Cards").Children.Count!=2)throw new Exception("Palette failed");
+        p.Edit(null);p.Snap("create",830,560);p.CloseEdit();
+        p.window.Close();
+    }
+}
+class Smoke {
+    [STAThread] public static int Main(){
+        try{Planner.Check();Console.WriteLine("Passed");return 0;}
+        catch(Exception ex){Console.WriteLine(ex.ToString());return 1;}
+    }
+}
