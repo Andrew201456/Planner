@@ -162,15 +162,20 @@
               <TextBlock Text="Planner" FontSize="23" FontWeight="Bold" VerticalAlignment="Center" Margin="11,0,0,2"/>
             </StackPanel>
             <Button Name="Create" Grid.Row="1" Style="{StaticResource cta}" Margin="3,9,3,0"/>
-            <StackPanel Grid.Row="2" Margin="0,17,0,0">
+            <ScrollViewer Grid.Row="2" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Margin="-3,10,-10,0">
+            <StackPanel Margin="3,0,0,0">
+              <StackPanel Name="Tabs"/>
+              <StackPanel Name="NoteFilters">
               <StackPanel Name="Navigation"/>
               <Border Background="#2A3043" Height="1" Margin="11,12,11,12"/>
               <TextBlock Style="{StaticResource caption}" Text="ΧΡΩΜΑΤΑ"/>
               <StackPanel Name="Palette" Orientation="Horizontal" HorizontalAlignment="Center"/>
-            </StackPanel>
+              </StackPanel>
+            </StackPanel></ScrollViewer>
             <StackPanel Grid.Row="3">
               <Button Name="Export" HorizontalContentAlignment="Stretch" Padding="12,0" Height="37"/>
-              <Button Name="Updates" HorizontalContentAlignment="Stretch" Padding="12,0" Height="37"/>
+              <Button Name="Updates" HorizontalContentAlignment="Center" FontSize="12" BorderBrush="#39415A" Padding="3,0" Height="34"/>
+              <TextBlock Name="VersionStatus" FontSize="11" Foreground="#7FE3BF" Margin="4,7,0,0" TextWrapping="Wrap"/>
               <Border Background="#2A3043" Height="1" Margin="8,10"/>
               <Grid Margin="9,0,6,12">
                 <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
@@ -201,7 +206,10 @@
             </Grid>
           </Border>
           <Border Height="1" Background="#222A3F" VerticalAlignment="Bottom"/>
-          <DockPanel Grid.Row="1" Margin="32,0,32,0">
+          <ScrollViewer Grid.Row="1" Grid.RowSpan="2" Name="Details" Visibility="Collapsed" Margin="27,8,14,0" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+            <StackPanel Name="Page" Margin="4,4,12,8"/>
+          </ScrollViewer>
+          <DockPanel Name="NotesHeader" Grid.Row="1" Margin="32,0,32,0">
             <Border DockPanel.Dock="Right" CornerRadius="11" Padding="3" BorderBrush="#30384E" BorderThickness="1" Background="#121726" VerticalAlignment="Center">
               <StackPanel Orientation="Horizontal">
                 <Button Name="Tiles" Width="36" Height="30" Padding="0" ToolTip="Κάρτες"/>
@@ -316,10 +324,16 @@
                 <TextBox Name="Body" TextWrapping="Wrap" AcceptsReturn="True" MaxLength="20000" VerticalContentAlignment="Top" VerticalScrollBarVisibility="Auto" FontSize="16" AutomationProperties.Name="Σημείωση"/>
               </Grid>
             </Border>
-            <DockPanel Grid.Row="3" Margin="0,15,0,17">
+            <StackPanel Grid.Row="3">
+            <StackPanel Name="EventOptions" Orientation="Horizontal" Margin="0,10,0,0">
+              <ComboBox Name="Notebook" Width="208" Height="29" VerticalContentAlignment="Center" ToolTip="Τετράδιο"/>
+              <DatePicker Name="EventDay" Language="el-GR" Width="154" Margin="12,0,4,0" Background="#EEF2FF" Foreground="#12182A" ToolTip="Ημερομηνία συμβάντος"/>
+              <Button Name="NoDate" Content="Χωρίς ημερομηνία" FontSize="12" Height="30"/>
+            </StackPanel>
+            <DockPanel Margin="0,10,0,10">
               <TextBlock Text="Χρώμα" Foreground="#ABB7D6" VerticalAlignment="Center" Margin="0,0,12,0"/>
               <StackPanel Name="EditColors" Orientation="Horizontal"/>
-            </DockPanel>
+            </DockPanel></StackPanel>
             <StackPanel Orientation="Horizontal" Grid.Row="4">
               <CheckBox Name="Pin" Content="Καρφίτσωμα" Margin="0,0,26,0"/>
               <CheckBox Name="Done" Content="Ολοκληρώθηκε"/>
@@ -333,11 +347,26 @@
           </Grid>
         </Border>
       </Grid>
+      <Grid Name="Form" Visibility="Collapsed" Background="#D1090E1D" KeyboardNavigation.TabNavigation="Cycle">
+        <Border Style="{StaticResource pane}" Width="548" Margin="0,42,0,18">
+          <DockPanel>
+            <StackPanel DockPanel.Dock="Bottom">
+              <TextBlock Name="FormError" Foreground="#FF9DAB" TextWrapping="Wrap" Margin="0,8"/>
+              <DockPanel LastChildFill="False">
+                <Button Name="RemoveRecord" Content="Διαγραφή" Foreground="#FF9DAB"/>
+                <Button Name="SubmitRecord" DockPanel.Dock="Right" Content="Αποθήκευση" Style="{StaticResource cta}" Padding="18,0"/>
+                <Button Name="CancelRecord" DockPanel.Dock="Right" Content="Ακύρωση" Margin="0,0,10,0"/>
+              </DockPanel>
+            </StackPanel>
+            <ScrollViewer Name="FormScroll" VerticalScrollBarVisibility="Auto"><StackPanel Name="Fields" Margin="0,0,8,0"/></ScrollViewer>
+          </DockPanel>
+        </Border>
+      </Grid>
       <Grid Name="Progress" Visibility="Collapsed" Background="#C0070B15">
         <Border Style="{StaticResource pane}" Width="398">
           <StackPanel>
             <TextBlock Text="Planner" FontWeight="Bold" FontSize="23"/>
-            <TextBlock Name="UpdateLabel" Margin="0,14" FontSize="15"/>
+            <TextBlock Name="UpdateLabel" HorizontalAlignment="Center" Margin="0,14" FontSize="15"/>
             <ProgressBar Name="Bar" Height="6" Foreground="#909CFF" Background="#393F60" BorderThickness="0"/>
           </StackPanel>
         </Border>

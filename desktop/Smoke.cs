@@ -55,7 +55,17 @@ sealed partial class Planner {
         if(!true.Equals(System.Linq.Enumerable.First(Items(updated))["done"])||(string)updated["date"]!="2026-12-17"||
             (string)updated["bookId"]!="personal"||System.Linq.Enumerable.Count(Items(updated))!=3)throw new Exception("Write checklist");
         p.Edit(null);p.Snap("create",830,560);p.CloseEdit();
-        p.window.Close();
+        p.rows.Add(cloud);p.day=ParseDate("2026-12-17");p.Go(1);p.Snap("calendar",830,560);
+        p.Edit(null);
+        if(p.Get<DatePicker>("EventDay").SelectedDate!=p.day)throw new Exception("Missing day");
+        p.CloseEdit();
+        for(int i=2;i<=5;i++){p.Go(i);p.Snap("page"+i);p.CreateItem();p.Snap("form"+i,830,560);p.CloseForm();}
+        p.Go(2);p.OpenForm("weight",null);((TextBox)p.fields["kg"]).Text="72,5";
+        if((decimal)p.BuildRecord()["kg"]!=72.5m)throw new Exception("Weight");
+        p.CloseForm();p.OpenForm("sweet",null);if(!Yes(p.BuildRecord(),"ate"))throw new Exception("Sweet");
+        p.CloseForm();p.Go(0);p.Edit(cloud);
+        if(!p.Input("Body").Text.StartsWith("[x] milk"))throw new Exception("Checklist status");
+        p.CloseEdit();p.window.Close();
     }
 }
 class Smoke {

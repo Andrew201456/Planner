@@ -40,10 +40,10 @@ try {
 } finally { $writer.Dispose() }
 
 $fx = "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319"
-& "$fx\csc.exe" /nologo /target:winexe /platform:x64 /optimize+ /nowarn:0649 /codepage:65001 /lib:"$fx\WPF" /r:WindowsBase.dll,PresentationCore.dll,PresentationFramework.dll,System.Xaml.dll,System.Security.dll,System.Web.Extensions.dll /win32icon:Planner.ico /resource:Planner.xaml,Planner.xaml /resource:..\dist\icon-512.png,Planner.png /out:Planner.exe Planner.cs
+& "$fx\csc.exe" /nologo /target:winexe /platform:x64 /optimize+ /nowarn:0649 /codepage:65001 /lib:"$fx\WPF" /r:WindowsBase.dll,PresentationCore.dll,PresentationFramework.dll,System.Xaml.dll,System.Security.dll,System.Web.Extensions.dll /win32icon:Planner.ico /resource:Planner.xaml,Planner.xaml /resource:..\dist\icon-512.png,Planner.png /out:Planner.exe Planner.cs Views.cs
 if ($LASTEXITCODE) { throw 'Planner Desktop compilation failed' }
 if (Test-Path .\Smoke.cs) {
-    & "$fx\csc.exe" /nologo /target:exe /main:Smoke /platform:x64 /optimize+ /nowarn:0649 /codepage:65001 /lib:"$fx\WPF" /r:WindowsBase.dll,PresentationCore.dll,PresentationFramework.dll,System.Xaml.dll,System.Security.dll,System.Web.Extensions.dll /win32icon:Planner.ico /resource:Planner.xaml,Planner.xaml /resource:..\dist\icon-512.png,Planner.png /out:Smoke.exe Planner.cs Smoke.cs
+    & "$fx\csc.exe" /nologo /target:exe /main:Smoke /platform:x64 /optimize+ /nowarn:0649 /codepage:65001 /lib:"$fx\WPF" /r:WindowsBase.dll,PresentationCore.dll,PresentationFramework.dll,System.Xaml.dll,System.Security.dll,System.Web.Extensions.dll /win32icon:Planner.ico /resource:Planner.xaml,Planner.xaml /resource:..\dist\icon-512.png,Planner.png /out:Smoke.exe Planner.cs Views.cs Smoke.cs
     if ($LASTEXITCODE) { throw 'Test compilation failed' }
     .\Smoke.exe
     if ($LASTEXITCODE) { throw 'UI tests failed' }

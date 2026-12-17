@@ -47,3 +47,29 @@ const deleted=await call("planner",{key,value:null,base:edited.version,version:v
 assert.equal(deleted.value,null);
 assert.deepEqual(await call("planner",{key,value,base:edited.version,version:version(6)}),deleted);
 console.log("Shared notes PASS");
+const day="2026-12-17", full="planner?types=all&prefs=1&weights=1&sweets=2&recipes=1";
+const cases=[
+ ["book:personal",{id:"personal",name:"Προσωπικά",color:"lilac",created:0}],
+ ["pref:visibility",{id:"visibility",calendar:true,food:true,miniCalendar:false}],
+ ["weight:"+day,{id:day,date:day,kg:72.5,updated:1}],
+ ["sweet:"+day,{id:day,ate:true,description:"Τάρτα",updated:1}],
+ ["recipe:test",{id:"test",title:"Τάρτα",ingredients:"Μήλα",instructions:"Ψήσιμο",notes:"",created:1,updated:1}],
+ ["food:photo",{id:"photo",date:day,name:"Τάρτα",meal:"lunch",calories:null,photo:"data:image/jpeg;base64,/9j/2Q==",created:1,updated:1}],
+ ...Array.from({length:14},(_,i)=>["note:event"+i,{...value,id:"event"+i}])
+];
+for(const [i,[key,value]] of cases.entries()){
+ const result=await call(full,{key,value,base:null,version:version(20+i)});
+ assert.deepEqual(result.value,value);
+}
+let cursor="", combined=new Map();
+do{
+ const page=await call(full+"&after="+encodeURIComponent(cursor));
+ for(const item of page.records)combined.set(item.key,item);
+ cursor=page.next;
+}while(cursor);
+for(const [key,value] of cases)assert.deepEqual(combined.get(key).value,value);
+const kgKey="weight:"+day;
+const tomb=await call(full,{key:kgKey,value:null,base:combined.get(kgKey).version,version:version(70)});
+assert.equal(tomb.value,null);
+assert.equal((await call(full,{key:kgKey,value:cases[2][1],base:tomb.version,version:version(71)})).value.kg,72.5);
+console.log("Calendar, notebooks, meals, photo, sweets, weight, recipes, preferences, pagination PASS");

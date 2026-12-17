@@ -20,9 +20,9 @@ using Microsoft.Win32;
 using System.Web.Script.Serialization;
 using System.Collections.Generic;
 using System.Threading.Tasks;
-[assembly:System.Reflection.AssemblyVersion("1.2.0.0")]
+[assembly:System.Reflection.AssemblyVersion("1.3.0.0")]
 class Note {
- public string client,note;
+ public string client,note,date,bookId;public bool[] checks;
  public bool done,pin;
  public int color;
  public long updated;
@@ -131,7 +131,7 @@ sealed partial class Planner {
         Click("Max",()=>window.WindowState=window.WindowState==WindowState.Maximized?WindowState.Normal:WindowState.Maximized);
         Click("Exit",()=>window.Close());
         window.StateChanged+=(s,e)=>Chrome();
-        window.Closing+=(s,e)=>{if(busy || updating || (Visible("Overlay")&&!Discard()))e.Cancel=true;};
+        window.Closing+=(s,e)=>{if(busy || updating || (Visible("Form")&&!Discard()) || (Visible("Overlay")&&!Discard()))e.Cancel=true;};
         window.Closed+=(s,e)=>timer.Stop();
         window.PreviewKeyDown+=Keyboard;
         Get<ContentControl>("SearchIcon").Content=Icon("search",19);
@@ -147,15 +147,15 @@ sealed partial class Planner {
         Btn("List").Content=Icon("list",19);
         Btn("Refresh").Content=Caption("refresh","Συγχρονισμός",16);
         Btn("Export").Content=Caption("export","Εξαγωγή");
-        var update=new DockPanel();
-        var v=new TextBlock{Text="v"+Ver,Foreground=Ink("#98A3C4"),VerticalAlignment=VerticalAlignment.Center,FontSize=11};
-        DockPanel.SetDock(v,Dock.Right);update.Children.Add(v);update.Children.Add(Caption("update","Ενημερώσεις"));
-        Btn("Updates").Content=update;Btn("Updates").ToolTip="Έλεγχος για ενημερώσεις";
+        Btn("Updates").Content=Caption("refresh","Έλεγχος νέων εκδόσεων",15);
+        Label("VersionStatus").Text="Εγκατεστημένη έκδοση (v"+Ver+")";
+        Get<Image>("UpdateIcon").Source=Get<Image>("Logo").Source;
+        InitViews();
         Btn("LoginUpdate").Content=Caption("update","Έλεγχος για ενημερώσεις   ·   v"+Ver,16);
         Click("Login",()=>Login(false));Click("Logout",Logout);
         Click("Export",Export);Click("Updates",UpdateApp);Click("LoginUpdate",UpdateApp);
         Click("Refresh",async ()=>await Sync());
-        Click("Create",()=>Edit(null));Click("Start",()=>{if(!loaded)Retry();else if(rows.Count==0)Edit(null);else Reset();});
+        Click("Create",CreateItem);Click("Start",()=>{if(!loaded)Retry();else if(rows.Count==0)Edit(null);else Reset();});
         Click("Tiles",()=>SetMode(false));Click("List",()=>SetMode(true));
         Click("ResetSearch",()=>{Input("Search").Clear();Input("Search").Focus();});
         Click("Cancel",CloseEdit);Click("CloseEdit",CloseEdit);
@@ -182,11 +182,11 @@ sealed partial class Planner {
     void Keyboard(object sender,KeyEventArgs e){
         if(updating||busy||!Visible("Dashboard"))return;
         bool ctrl=System.Windows.Input.Keyboard.Modifiers==ModifierKeys.Control;
-        if(Visible("Overlay")){
+        if(Visible("Form")){if(e.Key==Key.Escape)CancelForm();else return;}else if(Visible("Overlay")){
             if(e.Key==Key.Escape)CloseEdit();
             else if(ctrl&&e.Key==Key.Enter)SaveEditor();
             else return;
-        }else if(ctrl&&e.Key==Key.N)Edit(null);
+        }else if(ctrl&&e.Key==Key.N)CreateItem();
         else if(ctrl&&(e.Key==Key.F||e.Key==Key.K)){Input("Search").Focus();Input("Search").SelectAll();}
         else if(e.Key==Key.Escape)Reset();
         else if(e.Key==Key.F5)Retry();
@@ -218,7 +218,7 @@ sealed partial class Planner {
     void Logout(){
         if(busy||loading||updating)return;
         try{File.Delete(session);}catch(Exception ex){Message(ex.Message);return;}
-        timer.Stop();books.Clear();legacyRead=DateTime.MinValue;token=user="";rows.Clear();loaded=false;
+        timer.Stop();books.Clear();all.Clear();tab=0;bookFilter=null;day=DateTime.Today;Get<StackPanel>("Page").Children.Clear();legacyRead=DateTime.MinValue;token=user="";rows.Clear();loaded=false;
         Show("Dashboard",false);Show("SignIn",true);
         Label("Username").Text=Label("Avatar").Text="";
         Input("Name").Clear();Get<PasswordBox>("Pass").Clear();
@@ -272,6 +272,8 @@ sealed partial class Planner {
     static IEnumerable<Dictionary<string,object>> Items(Dictionary<string,object> data){
         return ((System.Collections.IEnumerable)data["items"]).Cast<Dictionary<string,object>>();
     }
+    static bool Checklist(Row r){return r!=null&&S(r.source,"kind")=="list";}
+    static string ListText(Row r){return String.Join("\n",Items(r.source).Select(i=>(Yes(i,"done")?"[x] ":"[ ] ")+S(i,"label")));}
     static string Lines(string text){return text.Replace("\r\n","\n").Replace('\r','\n');}
     static Row FromCloud(Cloud c,Dictionary<string,int> colors){
         var d=c.value;
@@ -279,7 +281,7 @@ sealed partial class Planner {
         if(!colors.TryGetValue((string)d["bookId"],out color))color=2;
         if(d.ContainsKey("desktopColor") && d["desktopColor"] is int && (int)d["desktopColor"]>=0 && (int)d["desktopColor"]<5)
             color=(int)d["desktopColor"];
-        var n=new Note{client=(string)d["title"],note=(string)d["text"],updated=Convert.ToInt64(d["updated"]),
+        var n=new Note{date=(string)d["date"],bookId=(string)d["bookId"],client=(string)d["title"],note=(string)d["text"],updated=Convert.ToInt64(d["updated"]),
             color=color,pin=d.ContainsKey("desktopPin")&&true.Equals(d["desktopPin"]),
             done=d.ContainsKey("completed")&&true.Equals(d["completed"])};
         if((string)d["kind"]=="list")n.note=String.Join("\n",Items(d).Select(i=>(string)i["label"]));
@@ -289,19 +291,24 @@ sealed partial class Planner {
         if(n==null)return null;
         var d=old==null?new Dictionary<string,object>{{"id",id},{"kind","text"},{"date",""},{"bookId",book},
             {"items",new object[0]},{"text",""}}:new Dictionary<string,object>(old.source);
+        if(n.date!=null)d["date"]=n.date;
+        if(n.bookId!=null)d["bookId"]=n.bookId;
         d["title"]=n.client;d["updated"]=now;d["completed"]=n.done;
         d["desktopPin"]=n.pin;
         if(old==null||old.value.color!=n.color)d["desktopColor"]=n.color;
         if((string)d["kind"]=="list"){
-            if(Lines(n.note)!=Lines(old.value.note)){
+            if(n.checks!=null||Lines(n.note)!=Lines(old.value.note)){
                 // Preserve checked states, even for repeated labels and reordered rows.
                 var groups=Items(d).GroupBy(i=>(string)i["label"]).ToDictionary(g=>g.Key,g=>new Queue<Dictionary<string,object>>(g));
                 var items=new List<Dictionary<string,object>>();
+                int lineIndex=-1;
                 foreach(var label in Lines(n.note).Split('\n')){
-                    if(String.IsNullOrWhiteSpace(label))continue;
+                    lineIndex++;if(label.Length==0&&n.checks==null)continue;
                     Queue<Dictionary<string,object>> q;
-                    items.Add(groups.TryGetValue(label,out q)&&q.Count>0?q.Dequeue():
-                        new Dictionary<string,object>{{"label",label},{"done",false}});
+                    var item=groups.TryGetValue(label,out q)&&q.Count>0?new Dictionary<string,object>(q.Dequeue()):
+                        new Dictionary<string,object>{{"label",label},{"done",false}};
+                    if(n.checks!=null)item["done"]=n.checks[lineIndex];
+                    if(label!=""||groups.ContainsKey(label))items.Add(item);
                 }
                 d["items"]=items.ToArray();
             }
@@ -317,23 +324,26 @@ sealed partial class Planner {
         var saved=await Call<Cloud>("planner",new{key,version,@base=old==null?null:old.version,value});
         if(saved.key!=key||saved.version!=version||(saved.value==null)!=(n==null))
             throw new Exception("Η σημείωση άλλαξε σε άλλη συσκευή. Κράτησε το κείμενό σου και άνοιξέ την ξανά.");
-        return n==null?null:FromCloud(saved,books);
+        all[key]=saved;return n==null?null:FromCloud(saved,books);
     }
     string draftId;
+    DateTime fullRead=DateTime.MinValue;
     DateTime legacyRead=DateTime.MinValue;
     async Task Sync(bool automatic=false){
-        if(token==""||busy||updating||loading||Visible("Overlay"))return;
+        if(token==""||busy||updating||loading||Visible("Form")||Visible("Overlay"))return;
         loading=true;Btn("Refresh").IsEnabled=Btn("Logout").IsEnabled=false;
         if(!automatic||!loaded)Status("Συγχρονισμός…","#80ACFF");
         if(!loaded)Render();
         try{
-            var notes=new List<Cloud>();
+            bool full=!automatic||!loaded||tab!=0||DateTime.UtcNow-fullRead>=TimeSpan.FromMinutes(1);
+            var next=new Dictionary<string,Cloud>();
+            if(!full)foreach(var pair in all)if(!pair.Key.StartsWith("book:")&&!pair.Key.StartsWith("note:"))next[pair.Key]=pair.Value;var notes=new List<Cloud>();
             var colors=new Dictionary<string,int>();
             string after="";
             do{
-                var page=await Call<CloudPage>("planner?after="+Uri.EscapeDataString(after));
+                var page=await Call<CloudPage>((full?"planner?types=all&prefs=1&weights=1&sweets=2&recipes=1&after=":"planner?after=")+Uri.EscapeDataString(after));
                 foreach(var c in page.records){
-                    if(c.value==null)continue;
+                    next[c.key]=c;if(c.value==null)continue;
                     if(c.key.StartsWith("book:"))colors[c.key.Substring(5)]=BookColor((string)c.value["color"]);
                     if(c.key.StartsWith("note:"))notes.Add(c);
                 }
@@ -354,14 +364,14 @@ sealed partial class Planner {
                 }catch(UnauthorizedAccessException){throw;}
                 catch(Exception){failed=true;result.AddRange(rows.Where(r=>r.source==null));}
             }else result.AddRange(rows.Where(r=>r.source==null));
-            if(Visible("Overlay"))return;
-            bool update=!loaded||!result.Select(r=>r.key+":"+r.version+":"+r.value.color)
+            if(Visible("Overlay")||Visible("Form"))return;
+            bool update=next.Count!=all.Count||next.Any(pair=>!all.ContainsKey(pair.Key)||all[pair.Key].version!=pair.Value.version)||!loaded||!result.Select(r=>r.key+":"+r.version+":"+r.value.color)
                 .SequenceEqual(rows.Select(r=>r.key+":"+r.version+":"+r.value.color));
-            books=colors;rows=result;loaded=true;
+            if(full)fullRead=DateTime.UtcNow;all=next;books=colors;rows=result;loaded=true;
             if(failed)Status("Δεν ανανεώθηκαν οι παλιές σημειώσεις EXE.","#FFCB79");else Synced();
             if(update)Render(false);
         }catch(UnauthorizedAccessException ex){
-            if(!Visible("Overlay")){loading=false;Logout();Alert("LoginError",ex.Message);}
+            if(!Visible("Overlay")&&!Visible("Form")){loading=false;Logout();Alert("LoginError",ex.Message);}
         }catch(Exception ex){
             Status(ex.Message,"#FF9F9F");
         }finally{
@@ -379,7 +389,7 @@ sealed partial class Planner {
         }
     }
     void Reset(){
-        section=0;filter=-1;
+        tab=0;bookFilter=null;section=0;filter=-1;
         if(Input("Search").Text.Length>0)Input("Search").Clear();else Render();
     }
     void Navigation(){
@@ -392,7 +402,7 @@ sealed partial class Planner {
                 Foreground=Ink(section==i?"#BFCBFF":"#93A0BD")};
             DockPanel.SetDock(badge,Dock.Right);line.Children.Add(badge);
             line.Children.Add(Caption(Symbols[i],i==0?"Όλες":Sections[i],19));
-            var btn=new Button{Content=line,Height=40,Padding=new Thickness(11,0,13,0),
+            var btn=new Button{Content=line,Height=33,Padding=new Thickness(11,0,13,0),
                 HorizontalContentAlignment=HorizontalAlignment.Stretch,Margin=new Thickness(0,1,0,1)};
             if(section==i){
                 btn.Background=Ink("#2A3456");btn.Foreground=Ink("#C1D0FF");btn.BorderBrush=Ink("#35446D");
@@ -453,14 +463,17 @@ sealed partial class Planner {
         if(!Visible("Dashboard")){
             Get<WrapPanel>("Cards").Children.Clear();return;
         }
+        RenderTabs();
+        if(tab!=0){Show("Empty",false);Show("Scroll",false);DrawPage(scrollTop);return;}
         Navigation();
         var query=Input("Search").Text.Trim();
         var results=rows.Where(r=>(section==0||section==1&&r.value.pin||section==2&&!r.value.done||section==3&&r.value.done)
-             &&(filter<0||filter==r.value.color)
+             &&(filter<0||filter==r.value.color)&&(bookFilter==null||r.value.bookId==bookFilter)
              && CultureInfo.CurrentCulture.CompareInfo.IndexOf(r.value.client+" "+r.value.note,query,
                 CompareOptions.IgnoreCase|CompareOptions.IgnoreNonSpace)>=0)
             .OrderByDescending(r=>r.value.pin).ThenBy(r=>r.value.done).ThenByDescending(r=>r.value.updated).ToList();
         Label("Heading").Text=query!=""?"Αποτελέσματα":section==0?"Σημειώσεις":Sections[section];
+        if(bookFilter!=null)Label("Heading").Text=BookName(bookFilter);
         Label("Count").Text=results.Count.ToString();Show("CountBadge",results.Count>0);
         Btn("Export").IsEnabled=loaded&&rows.Count>0;Btn("Create").IsEnabled=loaded;
         var panel=Get<WrapPanel>("Cards");panel.Children.Clear();
@@ -493,11 +506,12 @@ sealed partial class Planner {
         var content=new Grid();
         string date=new DateTime(1970,1,1,0,0,0,DateTimeKind.Utc).AddMilliseconds(n.updated).ToLocalTime()
             .ToString("dd MMM  ·  HH:mm",CultureInfo.GetCultureInfo("el-GR"));
+        if(!String.IsNullOrEmpty(n.date))date=ParseDate(n.date).ToString("dd MMM yyyy",Greek);
         var title=new TextBlock{ToolTip=n.client,Text=String.IsNullOrWhiteSpace(n.client)?"Χωρίς τίτλο":n.client,TextTrimming=TextTrimming.CharacterEllipsis,FontSize=listMode?17:19,
             FontWeight=FontWeights.SemiBold,Foreground=Ink(n.done?"#B7BFD6":"#F9FAFF"),
             VerticalAlignment=VerticalAlignment.Top,Margin=listMode?new Thickness(24,16,212,0):new Thickness(17,48,17,0)};
         if(n.done)title.TextDecorations=TextDecorations.Strikethrough;
-        var body=new TextBlock{Text=n.note,TextWrapping=listMode?TextWrapping.NoWrap:TextWrapping.Wrap,FontSize=14,
+        var body=new TextBlock{Text=Checklist(row)?ListText(row):n.note,TextWrapping=listMode?TextWrapping.NoWrap:TextWrapping.Wrap,FontSize=14,
             LineHeight=21,TextTrimming=TextTrimming.CharacterEllipsis,Foreground=Ink("#C1C9DE"),
             Margin=listMode?new Thickness(24,45,212,0):new Thickness(17,83,17,46)};
         var time=new TextBlock{Text=row.source==null?"EXE · "+date:date,Foreground=Ink("#AEB9D2"),FontSize=12,
@@ -537,12 +551,12 @@ sealed partial class Planner {
         var n=row==null?new Note{color=filter<0?0:filter}:row.value;
         Label("EditTitle").Text=row==null?"Νέα σημείωση":"Επεξεργασία σημείωσης";
         if(row!=null && row.source==null)Label("EditTitle").Text="Παλιά σημείωση · μόνο EXE";
-        if(row!=null && row.source!=null && (string)row.source["kind"]=="list")Label("EditTitle").Text="Λίστα · ένα στοιχείο ανά γραμμή";
-        Input("Subject").Text=n.client??"";Input("Body").Text=n.note??"";
+        if(row!=null && row.source!=null && (string)row.source["kind"]=="list")Label("EditTitle").Text="Λίστα · [x] έτοιμο, [ ] εκκρεμεί";
+        Input("Subject").Text=n.client??"";Input("Body").MaxLength=Checklist(row)?80000:20000;Input("Body").Text=Checklist(row)?ListText(row):n.note??"";
         foreach(var box in new[]{Input("Subject"),Input("Body")}){box.IsUndoEnabled=false;box.IsUndoEnabled=true;}
         Input("Body").ScrollToHome();
         Get<CheckBox>("Pin").IsChecked=n.pin;Get<CheckBox>("Done").IsChecked=n.done;
-        editColor=n.color;Palette(true);changed=false;
+        SetOptions(row);editColor=n.color;Palette(true);changed=false;
         Show("Delete",row!=null);Alert("EditError","");Show("Overlay",true);
         Get<Grid>("Dashboard").IsEnabled=false;
         Fade(Get<Grid>("Overlay"));
@@ -569,6 +583,16 @@ sealed partial class Planner {
             Alert("EditError","Συμπλήρωσε τίτλο ή κείμενο.");return;}
         if(editing!=null&&editing.source==null&&(String.IsNullOrWhiteSpace(n.client)||String.IsNullOrWhiteSpace(n.note))){
             Alert("EditError","Συμπλήρωσε τίτλο και κείμενο.");return;}
+        if(Checklist(editing)){
+            var lines=Lines(n.note).Split('\n');
+            n.checks=lines.Select(x=>x.StartsWith("[x] ",StringComparison.OrdinalIgnoreCase)).ToArray();
+            n.note=String.Join("\n",lines.Select(x=>x.StartsWith("[x] ",StringComparison.OrdinalIgnoreCase)||x.StartsWith("[ ] ")?x.Substring(4):x));
+            if(n.note.Length>20000||lines.Length>10000){Alert("EditError","Η λίστα είναι πολύ μεγάλη.");return;}
+        }
+        var chosen=Get<DatePicker>("EventDay").SelectedDate;
+        n.date=chosen.HasValue?Iso(chosen.Value):"";
+        n.bookId=Get<ComboBox>("Notebook").SelectedValue as string;
+        if(tab==1&&n.date==""&&editing==null){Alert("EditError","Επίλεξε ημερομηνία για το συμβάν.");return;}
         await Save(editing,n);
     }
     async Task Toggle(Row row,bool pin){
@@ -600,11 +624,14 @@ sealed partial class Planner {
             return;
         }finally{busy=false;Get<Grid>("Overlay").IsEnabled=true;}
         if(edit){changed=false;CloseEdit();}
-        if(old==null)Reset();else Render(false);
+        if(tab==1&&value!=null&&!String.IsNullOrEmpty(value.date))day=ParseDate(value.date);
+        if(tab==0&&old==null&&bookFilter==null)Reset();else Render(false);
     }
     async void UpdateApp(){
         if(busy||updating||Visible("Overlay"))return;
-        if(loading){Message("Περίμενε να ολοκληρωθεί ο συγχρονισμός.");return;}
+        if(Visible("Form"))return;
+        if(loading){Btn("Updates").IsEnabled=false;while(loading)await Task.Delay(100);Btn("Updates").IsEnabled=true;
+            if(busy||updating||Visible("Form")||Visible("Overlay"))return;}
         updating=true;
         string path=Assembly.GetExecutingAssembly().Location;
         string temp=path+"."+Guid.NewGuid().ToString("N")+".download";
@@ -620,12 +647,14 @@ sealed partial class Planner {
                     x.tag_name,@"^desktop-v\d+\.\d+\.\d+$")).OrderByDescending(x=>new Version(x.tag_name.Substring(9))).FirstOrDefault();
                 if(rel==null)throw new Exception("Δεν υπάρχει δημοσιευμένη έκδοση Desktop.");
                 var v=new Version(rel.tag_name.Substring(9));
-                if(v<=new Version(Ver)){Message("Έχεις την τελευταία έκδοση, v"+Ver);return;}
+                if(v<=new Version(Ver)){
+                    Label("VersionStatus").Text="Έχεις την τελευταία έκδοση (v"+Ver+")";
+                    Btn("LoginUpdate").Content=Label("VersionStatus").Text;Fade(Label("VersionStatus"));return;}
                 var asset=rel.assets.Single(a=>a.name=="Planner.exe");
                 if(asset.browser_download_url!="https://github.com/"+Repo+"/releases/download/"+rel.tag_name+"/Planner.exe"
                     ||asset.size<1000||asset.size>50000000||String.IsNullOrEmpty(asset.digest))
                     throw new Exception("Αδυναμία επαλήθευσης έκδοσης.");
-                if(MessageBox.Show(window,"Να εγκατασταθεί η έκδοση "+v+";","Planner",MessageBoxButton.YesNo)!=MessageBoxResult.Yes)return;
+                line.Text="Λήψη v"+v+"   0%";Fade(line);
                 bar.IsIndeterminate=false;
                 web.DownloadProgressChanged+=(o,e)=>{
                     bar.Value=Math.Max(0,Math.Min(100,e.ProgressPercentage));
@@ -637,7 +666,8 @@ sealed partial class Planner {
                         asset.digest!="sha256:"+BitConverter.ToString(sha.ComputeHash(File.ReadAllBytes(temp))).Replace("-","").ToLowerInvariant())
                         throw new Exception("Αποτυχία ελέγχου SHA-256.");
                 }
-                line.Text="Εγκατάσταση…";
+                if(AssemblyName.GetAssemblyName(temp).Version.ToString(3)!=v.ToString())throw new Exception("Μη έγκυρη έκδοση.");
+                bar.Value=100;line.Text="Εγκατάσταση v"+v+"…";Fade(line);await Task.Delay(650);
                 string backup=path+"."+Guid.NewGuid().ToString("N")+".old";
                 File.Move(path,backup);
                 try{File.Move(temp,path);Process.Start(path);}
