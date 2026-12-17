@@ -18,11 +18,11 @@ function login(error){
  ['page','tabs','status','logout'].forEach(k=>$(k).innerHTML='');$('search').value='';
  modal('<h2><img src="icon-512.png" width="38">Planner</h2><form id="login"><label>Όνομα χρήστη<input required id="user" autocomplete="username"></label><label>Κωδικός<input required type="password" id="pass" autocomplete="current-password"></label><label><input type="checkbox" id="remember">Να με θυμάσαι</label><button class="primary" style="float:right">Σύνδεση</button></form>');
  $('err').textContent=error||'';
- $('login').onsubmit=async e=>{e.preventDefault();if(busy)return;busy=true;try{enter(await call('login',{username:$('user').value.trim(),password:$('pass').value,accountVersion:3},$('remember').checked))}catch(x){$('err').textContent=x}finally{busy=false}};
+ $('login').onsubmit=async e=>{e.preventDefault();if(busy)return;busy=true;try{let account=await call('login',{username:$('user').value.trim(),password:$('pass').value,accountVersion:3},$('remember').checked);busy=false;enter(account)}catch(x){$('err').textContent=x}finally{busy=false}};
 }
 function enter(r){user=r.username;$('logout').textContent='↪  '+user+' · Έξοδος';try{hidden=JSON.parse(localStorage.getItem('sidebar:'+user)||'[]')}catch(e){hidden=[]}closeBox();sync()}
 async function sync(){
- if(!user||loading||$('mask').style.display!=='none')return;
+ if(!user||loading||busy||$('mask').style.display!=='none')return;
  loading=true;let generation=epoch,next={};if(!loaded)$('status').textContent='Συγχρονισμός…';
  try{
  for(let base of [api,'work?']){

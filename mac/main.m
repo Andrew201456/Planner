@@ -27,9 +27,12 @@ static NSString *session(NSString *save){
 @property(strong) WKWebView *web;
 @property(copy) NSString *token;
 @property BOOL updating;
+@property BOOL testMode;
 @end
 @implementation Planner
 -(void)applicationDidFinishLaunching:(NSNotification*)notification{
+    self.testMode=[NSProcessInfo.processInfo.arguments containsObject:@"--test-ui"];
+    if(self.testMode)dispatch_after(dispatch_time(DISPATCH_TIME_NOW,30*NSEC_PER_SEC),dispatch_get_main_queue(),^{exit(2);});
     NSMenu *menu=[NSMenu new];
     for(NSString *name in @[@"Planner",@"Επεξεργασία"]){
         NSMenuItem *item=[menu addItemWithTitle:name action:nil keyEquivalent:@""];
@@ -67,6 +70,17 @@ static NSString *session(NSString *save){
     NSDictionary *msg=m.body;NSNumber *i=msg[@"id"];NSString *path=msg[@"path"];
     if([path isEqual:@"version"]){[self reply:i value:version() error:nil];return;}
     if([path isEqual:@"update"]){if(!self.updating){self.updating=YES;dispatch_async(dispatch_get_global_queue(0,0),^{[self update:i];});}return;}
+    if(self.testMode){
+        if([path isEqual:@"session"]){
+            [self reply:i value:nil error:@"login"];
+            dispatch_after(dispatch_time(DISPATCH_TIME_NOW,2*NSEC_PER_SEC),dispatch_get_main_queue(),^{
+                [self.web evaluateJavaScript:@"document.getElementById('login') !== null && document.getElementById('ver').textContent.length > 0" completionHandler:^(id ok,NSError *error){
+                    NSLog(@"Planner login UI: %@ %@",ok,error);exit([ok boolValue]?0:3);
+                }];
+            });
+        }
+        return;
+    }
     if([path isEqual:@"logout"]){self.token=nil;session(@"");[self reply:i value:@YES error:nil];return;}
     BOOL login=[path isEqual:@"login"];
     if([path isEqual:@"session"]){self.token=session(nil);if(!self.token.length){[self reply:i value:nil error:@"login"];return;}}

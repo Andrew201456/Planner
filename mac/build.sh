@@ -29,6 +29,7 @@ clang -arch x86_64 -mmacosx-version-min=10.13 -fobjc-arc -O2 -Werror=unguarded-a
 otool -l "$exe" | grep -A4 LC_VERSION_MIN_MACOSX | grep 'version 10.13'
 codesign --force --sign - "$app"
 codesign --verify --deep --strict "$app"
+"$exe" --test-ui
 ditto -c -k --keepParent "$app" Planner.zip
 ln -s /Applications stage/Applications
 hdiutil create -fs HFS+ -volname Planner -srcfolder stage -format UDZO Planner.dmg
