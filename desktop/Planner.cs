@@ -20,7 +20,7 @@ using Microsoft.Win32;
 using System.Web.Script.Serialization;
 using System.Collections.Generic;
 using System.Threading.Tasks;
-[assembly:System.Reflection.AssemblyVersion("1.3.1.0")]
+[assembly:System.Reflection.AssemblyVersion("1.3.2.0")]
 class Note {
  public string client,note,date,bookId;public bool[] checks;
  public bool done,pin;
@@ -131,7 +131,8 @@ sealed partial class Planner {
         Click("Max",()=>window.WindowState=window.WindowState==WindowState.Maximized?WindowState.Normal:WindowState.Maximized);
         Click("Exit",()=>window.Close());
         window.StateChanged+=(s,e)=>Chrome();
-        window.Closing+=(s,e)=>{if(busy || updating || (Visible("Form")&&!Discard()) || (Visible("Overlay")&&!Discard()))e.Cancel=true;};
+        window.Closing+=(s,e)=>{if(busy||updating||Visible("Confirm"))e.Cancel=true;
+            else if(changed&&(Visible("Form")||Visible("Overlay"))){e.Cancel=true;AskDiscard(()=>window.Close());}};
         window.Closed+=(s,e)=>timer.Stop();
         window.PreviewKeyDown+=Keyboard;
         Get<ContentControl>("SearchIcon").Content=Icon("search",19);
@@ -180,7 +181,9 @@ sealed partial class Planner {
     }
 
     void Keyboard(object sender,KeyEventArgs e){
+        if(Visible("Confirm")){if(e.Key==Key.Escape){Resolve(false);e.Handled=true;}return;}
         if(updating||busy||!Visible("Dashboard"))return;
+        if(Get<ComboBox>("Notebook").IsDropDownOpen||Get<DatePicker>("EventDay").IsDropDownOpen)return;
         bool ctrl=System.Windows.Input.Keyboard.Modifiers==ModifierKeys.Control;
         if(Visible("Form")){if(e.Key==Key.Escape)CancelForm();else return;}else if(Visible("Overlay")){
             if(e.Key==Key.Escape)CloseEdit();
@@ -516,7 +519,8 @@ sealed partial class Planner {
         var body=new TextBlock{Text=Checklist(row)?ListText(row):n.note,TextWrapping=listMode?TextWrapping.NoWrap:TextWrapping.Wrap,FontSize=14,
             LineHeight=21,TextTrimming=TextTrimming.CharacterEllipsis,Foreground=Ink("#C1C9DE"),
             Margin=listMode?new Thickness(24,45,212,0):new Thickness(17,83,17,46)};
-        var time=new TextBlock{Text=row.source==null?"EXE · "+date:date,Foreground=Ink("#AEB9D2"),FontSize=12,
+        string stamp=String.IsNullOrEmpty(n.bookId)?date:BookName(n.bookId)+"  ·  "+date;
+        var time=new TextBlock{Text=row.source==null?"EXE · "+date:stamp,ToolTip=stamp,MaxWidth=listMode?104:155,TextTrimming=TextTrimming.CharacterEllipsis,Foreground=Ink("#AEB9D2"),FontSize=12,
             HorizontalAlignment=listMode?HorizontalAlignment.Right:HorizontalAlignment.Left,
             VerticalAlignment=listMode?VerticalAlignment.Center:VerticalAlignment.Top,
             Margin=listMode?new Thickness(0,0,101,0):new Thickness(34,17,0,0)};
@@ -564,19 +568,32 @@ sealed partial class Planner {
         Fade(Get<Grid>("Overlay"));
         Input("Subject").Focus();Input("Subject").CaretIndex=Input("Subject").Text.Length;
     }
-    bool Discard(){
-        return !changed||MessageBox.Show(window,"Να κλείσει η σημείωση χωρίς αποθήκευση;","Planner",MessageBoxButton.YesNo,
-            MessageBoxImage.Question,MessageBoxResult.No)==MessageBoxResult.Yes;
+    Action confirmed;
+    void Ask(string title,string detail,string action,Action yes){
+        if(Visible("Confirm"))return;
+        confirmed=yes;Label("Question").Text=title;Label("Explain").Text=detail;
+        Btn("Accept").Content=action;Btn("Reject").Content=action=="Διαγραφή"?"Ακύρωση":"Συνέχεια επεξεργασίας";
+        Get<Grid>("Overlay").IsEnabled=Get<Grid>("Form").IsEnabled=false;
+        Show("Confirm",true);Fade(Get<Grid>("Confirm"));Btn("Reject").Focus();
+    }
+    void Resolve(bool ok){
+        var action=confirmed;confirmed=null;Show("Confirm",false);
+        Get<Grid>("Overlay").IsEnabled=Get<Grid>("Form").IsEnabled=true;
+        if(ok&&action!=null)action();
+        else if(Visible("Overlay"))Input("Body").Focus();
+        else if(Visible("Form"))Fields.MoveFocus(new TraversalRequest(FocusNavigationDirection.First));
+    }
+    void AskDiscard(Action close){
+        Ask("Μη αποθηκευμένες αλλαγές","Αν κλείσεις τώρα, οι αλλαγές σου θα χαθούν.","Απόρριψη",()=>{changed=false;close();});
     }
     void CloseEdit(){
-        if(busy||!Discard())return;
+        if(busy)return;
+        if(changed){AskDiscard(CloseEdit);return;}
         Show("Overlay",false);Get<Grid>("Dashboard").IsEnabled=true;
         Input("Body").Clear();Input("Subject").Clear();editing=null;changed=false;Btn("Create").Focus();
     }
-    async void Delete(){
-        if(!busy&&editing!=null&&MessageBox.Show(window,"Να διαγραφεί από όλες τις συνδεδεμένες συσκευές η σημείωση «"+editing.value.client+"»;","Planner",
-           MessageBoxButton.YesNo,MessageBoxImage.Question,MessageBoxResult.No)==MessageBoxResult.Yes)
-            await Save(editing,null);
+    void Delete(){
+        if(!busy&&editing!=null)Ask("Διαγραφή σημείωσης;","Η σημείωση θα διαγραφεί από όλες τις συνδεδεμένες συσκευές.","Διαγραφή",async()=>await Save(editing,null));
     }
     async void SaveEditor(){
         var n=new Note{client=Input("Subject").Text,note=Input("Body").Text,color=editColor,

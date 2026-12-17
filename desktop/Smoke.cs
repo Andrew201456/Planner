@@ -72,6 +72,12 @@ sealed partial class Planner {
         p.Render();if(p.tab!=5)throw new Exception("Preferences unavailable");
         p.hidden.Clear();p.hidden.Add("colors");p.hidden.Add("filter1");p.Go(0);
         if(p.Visible("ColorGroup")||p.Get<StackPanel>("Navigation").Children.Count!=3)throw new Exception("Hidden filters");
+        p.hidden.Clear();p.books["web"]=2;p.bookFilter="web";p.Edit(null);
+        if((string)p.Get<ComboBox>("Notebook").SelectedValue!="web")throw new Exception("Notebook target");
+        p.Input("Subject").Text="Checkout";p.CloseEdit();
+        if(!p.Visible("Confirm"))throw new Exception("No dialog");
+        p.Resolve(false);if(p.Input("Subject").Text!="Checkout")throw new Exception("Lost draft");
+        p.CloseEdit();p.Resolve(true);if(p.Visible("Overlay"))throw new Exception("Discard");
         p.window.Close();
     }
 }

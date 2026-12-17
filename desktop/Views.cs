@@ -40,16 +40,23 @@ sealed partial class Planner {
         Paths["recipe"]="M6 14 C0 12 2 5 7 6 C9 1 15 1 17 6 C22 5 24 12 18 14 V21 H6 Z M6 17 H18";
         Paths["books"]="M4 4 H8 V20 H4 Z M11 4 V20 M14 5 L18 4 L21 19 L17 20 Z";
         Paths["settings"]="M3 7 H6 M10 7 H21 M3 17 H14 M18 17 H21 M6 7 A2 2 0 1 1 10 7 A2 2 0 1 1 6 7 M14 17 A2 2 0 1 1 18 17 A2 2 0 1 1 14 17";
+        Click("Reject",()=>Resolve(false));Click("Accept",()=>Resolve(true));
+        Click("PickDate",()=>Get<DatePicker>("EventDay").IsDropDownOpen=true);
         Click("NoDate",()=>Get<DatePicker>("EventDay").SelectedDate=null);
-        Get<DatePicker>("EventDay").SelectedDateChanged+=(s,e)=>changed=true;
+        Get<DatePicker>("EventDay").SelectedDateChanged+=(s,e)=>{changed=true;DateCaption();};
         Get<ComboBox>("Notebook").SelectionChanged+=(s,e)=>changed=true;
         Click("CancelRecord",CancelForm);Click("SubmitRecord",()=>StoreRecord(false));Click("RemoveRecord",()=>StoreRecord(true));
+    }
+    void DateCaption(){
+        var d=Get<DatePicker>("EventDay").SelectedDate;
+        Btn("PickDate").Content=Caption("calendar",d.HasValue?d.Value.ToString("dd MMM yyyy",Greek):"Χωρίς ημερομηνία",15);
+        Show("NoDate",d.HasValue);
     }
     void SetOptions(Row r){
         Show("EventOptions",r==null||r.source!=null);
         var picker=Get<DatePicker>("EventDay");
         picker.SelectedDate=r==null&&tab==1?day:r!=null&&!String.IsNullOrEmpty(r.value.date)?ParseDate(r.value.date):(DateTime?)null;
-        var combo=Get<ComboBox>("Notebook");
+        DateCaption();var combo=Get<ComboBox>("Notebook");
         string id=r!=null?r.value.bookId??"":bookFilter??(books.ContainsKey("personal")?"personal":"");
         combo.ItemsSource=null;combo.DisplayMemberPath="Value";combo.SelectedValuePath="Key";
         combo.ItemsSource=books.Keys.Concat(new[]{"",id}).Distinct().Select(k=>new KeyValuePair<string,string>(k,BookName(k))).ToList();
@@ -383,7 +390,7 @@ sealed partial class Planner {
         Show("RemoveRecord",d!=null&&kind!="pref");Show("Form",true);Get<Grid>("Dashboard").IsEnabled=false;
         changed=false;Get<ScrollViewer>("FormScroll").ScrollToTop();Fade(Fields);fields.Values.First().Focus();
     }
-    void CancelForm(){if(!busy&&Discard())CloseForm();}
+    void CancelForm(){if(busy)return;if(changed)AskDiscard(CloseForm);else CloseForm();}
     void CloseForm(){
         Show("Form",false);Get<Grid>("Dashboard").IsEnabled=true;
         Fields.Children.Clear();fields.Clear();changed=false;original=null;photo=null;
@@ -420,12 +427,12 @@ sealed partial class Planner {
         }
         return d;
     }
-    async void StoreRecord(bool remove){
+    async void StoreRecord(bool remove,bool approved=false){
         if(busy||!Visible("Form"))return;
         if(loading){Alert("FormError","Ο συγχρονισμός είναι σε εξέλιξη. Δοκίμασε ξανά.");return;}
         if(remove&&formKind=="book"&&rows.Any(r=>r.value.bookId==S(original.value,"id"))){
             Alert("FormError","Μετέφερε πρώτα τις σημειώσεις σε άλλο τετράδιο.");return;}
-        if(remove&&MessageBox.Show(window,"Να διαγραφεί η εγγραφή από όλες τις συσκευές;","Planner",MessageBoxButton.YesNo,MessageBoxImage.Question,MessageBoxResult.No)!=MessageBoxResult.Yes)return;
+        if(remove&&!approved){Ask("Διαγραφή εγγραφής;","Η εγγραφή θα διαγραφεί από όλες τις συσκευές.","Διαγραφή",()=>StoreRecord(true,true));return;}
         busy=true;Get<Grid>("Form").IsEnabled=false;
         try{
             var value=remove?null:BuildRecord();

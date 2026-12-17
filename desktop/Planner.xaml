@@ -316,10 +316,62 @@
               <TextBlock Name="EditTitle" FontSize="15" VerticalAlignment="Center" Foreground="#BEC7E1" FontWeight="SemiBold"/>
               <Button Name="CloseEdit" Width="34" Height="32" Padding="0" HorizontalAlignment="Right" ToolTip="Κλείσιμο (Esc)"/>
             </Grid>
-            <Grid Grid.Row="1" Margin="0,12,0,15">
+            <StackPanel Grid.Row="1">
+            <Grid Name="EventOptions" Margin="0,9,0,10">
+              <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="14"/><ColumnDefinition Width="192"/></Grid.ColumnDefinitions>
+              <StackPanel>
+                <TextBlock Text="Τετράδιο" Foreground="#C3CCEE" FontWeight="SemiBold" Margin="2,0,0,5"/>
+                <ComboBox Name="Notebook" Height="38" AutomationProperties.Name="Τετράδιο" Foreground="#E3E9FF" MaxDropDownHeight="200">
+                  <ComboBox.ItemContainerStyle>
+                    <Style TargetType="ComboBoxItem">
+                      <Setter Property="Foreground" Value="#EEF0FF"/>
+                      <Setter Property="Template"><Setter.Value>
+                        <ControlTemplate TargetType="ComboBoxItem">
+                          <Border Name="item" Background="Transparent" CornerRadius="7" Padding="10,8">
+                            <TextBlock Text="{Binding Value}" TextTrimming="CharacterEllipsis"/>
+                          </Border>
+                          <ControlTemplate.Triggers>
+                            <Trigger Property="IsSelected" Value="True"><Setter TargetName="item" Property="Background" Value="#464F92"/></Trigger>
+                            <Trigger Property="IsHighlighted" Value="True"><Setter TargetName="item" Property="Background" Value="#323D65"/></Trigger>
+                          </ControlTemplate.Triggers>
+                        </ControlTemplate>
+                      </Setter.Value></Setter>
+                    </Style>
+                  </ComboBox.ItemContainerStyle>
+                  <ComboBox.Template>
+                    <ControlTemplate TargetType="ComboBox">
+                      <Grid>
+                        <ToggleButton Focusable="False" ClickMode="Press" IsChecked="{Binding IsDropDownOpen,RelativeSource={RelativeSource TemplatedParent},Mode=TwoWay}">
+                          <ToggleButton.Template><ControlTemplate TargetType="ToggleButton">
+                            <Border Name="outline" Background="#11172A" CornerRadius="10" BorderBrush="#4C5881" BorderThickness="1"/>
+                            <ControlTemplate.Triggers><Trigger Property="IsMouseOver" Value="True"><Setter TargetName="outline" Property="BorderBrush" Value="#98ABFF"/></Trigger></ControlTemplate.Triggers>
+                          </ControlTemplate></ToggleButton.Template>
+                        </ToggleButton>
+                        <TextBlock Text="{Binding SelectedItem.Value,RelativeSource={RelativeSource TemplatedParent}}" Margin="12,0,32,0" VerticalAlignment="Center" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" IsHitTestVisible="False"/>
+                        <Path Data="M0 0 L5 5 L10 0" Stroke="#A9BCFF" StrokeThickness="1.7" VerticalAlignment="Center" HorizontalAlignment="Right" Margin="0,0,14,0" IsHitTestVisible="False"/>
+                        <Popup Name="PART_Popup" IsOpen="{TemplateBinding IsDropDownOpen}" Placement="Bottom" AllowsTransparency="True" PopupAnimation="Fade" Focusable="False">
+                          <Border Width="{Binding ActualWidth,RelativeSource={RelativeSource TemplatedParent}}" Margin="0,4" Background="#1E253C" CornerRadius="11" BorderBrush="#485477" BorderThickness="1" Padding="5">
+                            <ScrollViewer MaxHeight="190" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"><ItemsPresenter/></ScrollViewer>
+                          </Border>
+                        </Popup>
+                      </Grid>
+                    </ControlTemplate>
+                  </ComboBox.Template>
+                </ComboBox>
+              </StackPanel>
+              <StackPanel Grid.Column="2">
+                <TextBlock Text="Ημερομηνία" Foreground="#C3CCEE" FontWeight="SemiBold" Margin="2,0,0,5"/>
+                <Grid>
+                  <DatePicker Name="EventDay" Language="el-GR" Opacity="0" IsTabStop="False" IsHitTestVisible="False"/>
+                  <Button Name="PickDate" HorizontalContentAlignment="Left" Background="#11172A" BorderBrush="#384461" FontSize="12" Padding="10,0"/>
+                  <Button Name="NoDate" Content="×" ToolTip="Αφαίρεση ημερομηνίας" HorizontalAlignment="Right" Width="30" Padding="0" FontSize="17"/>
+                </Grid>
+              </StackPanel>
+            </Grid>
+            <Grid Margin="0,0,0,10">
               <TextBlock Name="TitleHint" Foreground="#818DAF" FontSize="23" FontWeight="SemiBold" Margin="2,0" VerticalAlignment="Center" Text="Τίτλος" IsHitTestVisible="False"/>
               <TextBox Name="Subject" MaxLength="200" FontSize="23" FontWeight="SemiBold" Height="40" AutomationProperties.Name="Τίτλος"/>
-            </Grid>
+            </Grid></StackPanel>
             <Border Grid.Row="2" Style="{StaticResource frame}" Height="Auto" Padding="14">
               <Grid>
                 <TextBlock Name="BodyHint" Text="Γράψε τη σημείωσή σου…" IsHitTestVisible="False" FontSize="16" Foreground="#818DAF" Margin="2,0"/>
@@ -327,11 +379,6 @@
               </Grid>
             </Border>
             <StackPanel Grid.Row="3">
-            <StackPanel Name="EventOptions" Orientation="Horizontal" Margin="0,10,0,0">
-              <ComboBox Name="Notebook" Width="208" Height="29" VerticalContentAlignment="Center" ToolTip="Τετράδιο"/>
-              <DatePicker Name="EventDay" Language="el-GR" Width="154" Margin="12,0,4,0" Background="#EEF2FF" Foreground="#12182A" ToolTip="Ημερομηνία συμβάντος"/>
-              <Button Name="NoDate" Content="Χωρίς ημερομηνία" FontSize="12" Height="30"/>
-            </StackPanel>
             <DockPanel Margin="0,10,0,10">
               <TextBlock Text="Χρώμα" Foreground="#ABB7D6" VerticalAlignment="Center" Margin="0,0,12,0"/>
               <StackPanel Name="EditColors" Orientation="Horizontal"/>
@@ -362,6 +409,18 @@
             </StackPanel>
             <ScrollViewer Name="FormScroll" VerticalScrollBarVisibility="Auto"><StackPanel Name="Fields" Margin="0,0,8,0"/></ScrollViewer>
           </DockPanel>
+        </Border>
+      </Grid>
+      <Grid Name="Confirm" Background="#CC080B16" Visibility="Collapsed" KeyboardNavigation.TabNavigation="Cycle">
+        <Border Style="{StaticResource pane}" Width="430">
+          <StackPanel>
+            <TextBlock Name="Question" FontSize="20" FontWeight="SemiBold" TextWrapping="Wrap"/>
+            <TextBlock Name="Explain" Margin="0,12,0,21" Foreground="#B8C2DD" TextWrapping="Wrap"/>
+            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+              <Button Name="Reject" Background="#303B60" Padding="15,0"/>
+              <Button Name="Accept" Margin="10,0,0,0" Foreground="#FFAAB8" Background="#392333" Padding="15,0"/>
+            </StackPanel>
+          </StackPanel>
         </Border>
       </Grid>
       <Grid Name="Progress" Visibility="Collapsed" Background="#C0070B15">
