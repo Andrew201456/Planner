@@ -20,14 +20,16 @@ using Microsoft.Win32;
 using System.Web.Script.Serialization;
 using System.Collections.Generic;
 using System.Threading.Tasks;
-[assembly:System.Reflection.AssemblyVersion("1.1.0.0")]
+[assembly:System.Reflection.AssemblyVersion("1.2.0.0")]
 class Note {
  public string client,note;
  public bool done,pin;
  public int color;
  public long updated;
 }
-class Row {public string key,version;public Note value;}
+class Cloud {public string key,version;public Dictionary<string,object> value;}
+class CloudPage {public Cloud[] records;public string next;}
+class Row {public Dictionary<string,object> source;public string key,version;public Note value;}
 class Reply {public string username,token,next;public Row[] records;}
 class Release {public bool draft,prerelease;public string published_at;public string tag_name;public Asset[] assets;}
 class Asset {public string name,digest,browser_download_url;public long size;}
@@ -44,7 +46,7 @@ sealed partial class Planner {
     static readonly string[] ColorNames={"Λιλά","Κίτρινο","Μπλε","Μέντα","Κοραλλί"};
     static readonly string[] Sections={"Όλες οι σημειώσεις","Καρφιτσωμένες","Εκκρεμότητες","Ολοκληρωμένες"};
     static readonly string[] Symbols={"notes","pin","clock","check"};
-    readonly DispatcherTimer timer=new DispatcherTimer{Interval=TimeSpan.FromMinutes(1)};
+    readonly DispatcherTimer timer=new DispatcherTimer{Interval=TimeSpan.FromSeconds(10)};
     readonly Window window;
     string token="", user="";
     List<Row> rows=new List<Row>();
@@ -171,7 +173,8 @@ sealed partial class Planner {
         Get<Grid>("Empty").SizeChanged+=(s,e)=>{
             Get<Viewbox>("Art").Height=Math.Max(75,Math.Min(216,e.NewSize.Height-157));
         };
-        timer.Tick+=async(s,e)=>{if(window.WindowState!=WindowState.Minimized)await Sync();};
+        timer.Tick+=async(s,e)=>{if(window.WindowState!=WindowState.Minimized)await Sync(true);};
+        window.Activated+=async(s,e)=>{if(loaded)await Sync(true);};
         SetMode(false);
         window.ContentRendered+=(s,e)=>{if(File.Exists(session))Login(true);else Input("Name").Focus();};
     }
@@ -215,7 +218,7 @@ sealed partial class Planner {
     void Logout(){
         if(busy||loading||updating)return;
         try{File.Delete(session);}catch(Exception ex){Message(ex.Message);return;}
-        timer.Stop();token=user="";rows.Clear();loaded=false;
+        timer.Stop();books.Clear();legacyRead=DateTime.MinValue;token=user="";rows.Clear();loaded=false;
         Show("Dashboard",false);Show("SignIn",true);
         Label("Username").Text=Label("Avatar").Text="";
         Input("Name").Clear();Get<PasswordBox>("Pass").Clear();
@@ -260,23 +263,105 @@ sealed partial class Planner {
     }
     void Synced(){Status("Συγχρονίστηκε στις "+DateTime.Now.ToString("HH:mm"),"#72DEC3");}
     async void Retry(){await Sync();}
-    async Task Sync(){
+    Dictionary<string,int> books=new Dictionary<string,int>();
+    static long NowMs(){return (DateTime.UtcNow.Ticks-621355968000000000L)/10000;}
+    static int BookColor(string name){
+        switch(name){case "butter":case "apricot":return 1;case "sky":return 2;
+            case "sage":return 3;case "rose":return 4;default:return 0;}
+    }
+    static IEnumerable<Dictionary<string,object>> Items(Dictionary<string,object> data){
+        return ((System.Collections.IEnumerable)data["items"]).Cast<Dictionary<string,object>>();
+    }
+    static string Lines(string text){return text.Replace("\r\n","\n").Replace('\r','\n');}
+    static Row FromCloud(Cloud c,Dictionary<string,int> colors){
+        var d=c.value;
+        int color;
+        if(!colors.TryGetValue((string)d["bookId"],out color))color=2;
+        if(d.ContainsKey("desktopColor") && d["desktopColor"] is int && (int)d["desktopColor"]>=0 && (int)d["desktopColor"]<5)
+            color=(int)d["desktopColor"];
+        var n=new Note{client=(string)d["title"],note=(string)d["text"],updated=Convert.ToInt64(d["updated"]),
+            color=color,pin=d.ContainsKey("desktopPin")&&true.Equals(d["desktopPin"]),
+            done=d.ContainsKey("completed")&&true.Equals(d["completed"])};
+        if((string)d["kind"]=="list")n.note=String.Join("\n",Items(d).Select(i=>(string)i["label"]));
+        return new Row{key=c.key,version=c.version,value=n,source=d};
+    }
+    static Dictionary<string,object> Payload(Row old,Note n,string id,long now,string book){
+        if(n==null)return null;
+        var d=old==null?new Dictionary<string,object>{{"id",id},{"kind","text"},{"date",""},{"bookId",book},
+            {"items",new object[0]},{"text",""}}:new Dictionary<string,object>(old.source);
+        d["title"]=n.client;d["updated"]=now;d["completed"]=n.done;
+        d["desktopPin"]=n.pin;
+        if(old==null||old.value.color!=n.color)d["desktopColor"]=n.color;
+        if((string)d["kind"]=="list"){
+            if(Lines(n.note)!=Lines(old.value.note)){
+                // Preserve checked states, even for repeated labels and reordered rows.
+                var groups=Items(d).GroupBy(i=>(string)i["label"]).ToDictionary(g=>g.Key,g=>new Queue<Dictionary<string,object>>(g));
+                var items=new List<Dictionary<string,object>>();
+                foreach(var label in Lines(n.note).Split('\n')){
+                    if(String.IsNullOrWhiteSpace(label))continue;
+                    Queue<Dictionary<string,object>> q;
+                    items.Add(groups.TryGetValue(label,out q)&&q.Count>0?q.Dequeue():
+                        new Dictionary<string,object>{{"label",label},{"done",false}});
+                }
+                d["items"]=items.ToArray();
+            }
+        }else if(old==null||Lines(n.note)!=Lines(old.value.note))d["text"]=Lines(n.note);
+        return d;
+    }
+    async Task<Row> WriteCloud(Row old,Note n){
+        string id=old==null?draftId:old.key.Substring(5);
+        long now=NowMs();
+        if(old!=null)now=Math.Max(now,Int64.Parse(old.version.Substring(0,16),CultureInfo.InvariantCulture)+1);
+        string key="note:"+id, version=now.ToString("D16",CultureInfo.InvariantCulture)+"-"+Guid.NewGuid().ToString();
+        var value=Payload(old,n,id,now,books.ContainsKey("personal")?"personal":"");
+        var saved=await Call<Cloud>("planner",new{key,version,@base=old==null?null:old.version,value});
+        if(saved.key!=key||saved.version!=version||(saved.value==null)!=(n==null))
+            throw new Exception("Η σημείωση άλλαξε σε άλλη συσκευή. Κράτησε το κείμενό σου και άνοιξέ την ξανά.");
+        return n==null?null:FromCloud(saved,books);
+    }
+    string draftId;
+    DateTime legacyRead=DateTime.MinValue;
+    async Task Sync(bool automatic=false){
         if(token==""||busy||updating||loading||Visible("Overlay"))return;
         loading=true;Btn("Refresh").IsEnabled=Btn("Logout").IsEnabled=false;
-        Status("Συγχρονισμός…","#80ACFF");
+        if(!automatic||!loaded)Status("Συγχρονισμός…","#80ACFF");
         if(!loaded)Render();
         try{
-            var result=new List<Row>();string after="";
+            var notes=new List<Cloud>();
+            var colors=new Dictionary<string,int>();
+            string after="";
             do{
-                var page=await Call<Reply>("work?after="+after);
-                result.AddRange(page.records);after=page.next;
+                var page=await Call<CloudPage>("planner?after="+Uri.EscapeDataString(after));
+                foreach(var c in page.records){
+                    if(c.value==null)continue;
+                    if(c.key.StartsWith("book:"))colors[c.key.Substring(5)]=BookColor((string)c.value["color"]);
+                    if(c.key.StartsWith("note:"))notes.Add(c);
+                }
+                if(!String.IsNullOrEmpty(page.next)&&String.CompareOrdinal(page.next,after)<=0)throw new InvalidDataException();
+                after=page.next;
             }while(!String.IsNullOrEmpty(after));
-            bool update=!loaded||result.Count!=rows.Count||
-                !result.Select(r=>r.version).SequenceEqual(rows.OrderBy(r=>r.key,StringComparer.Ordinal).Select(r=>r.version));
-            rows=result;loaded=true;Synced();
+            var result=notes.Select(c=>FromCloud(c,colors)).ToList();
+            bool failed=false;
+            if(!automatic||DateTime.UtcNow-legacyRead>TimeSpan.FromMinutes(2)){
+                try{
+                    var legacy=new List<Row>();
+                    after="";
+                    do{
+                        var page=await Call<Reply>("work?after="+after);
+                        legacy.AddRange(page.records);after=page.next;
+                    }while(!String.IsNullOrEmpty(after));
+                    result.AddRange(legacy);legacyRead=DateTime.UtcNow;
+                }catch(UnauthorizedAccessException){throw;}
+                catch(Exception){failed=true;result.AddRange(rows.Where(r=>r.source==null));}
+            }else result.AddRange(rows.Where(r=>r.source==null));
+            if(Visible("Overlay"))return;
+            bool update=!loaded||!result.Select(r=>r.key+":"+r.version+":"+r.value.color)
+                .SequenceEqual(rows.Select(r=>r.key+":"+r.version+":"+r.value.color));
+            books=colors;rows=result;loaded=true;
+            if(failed)Status("Δεν ανανεώθηκαν οι παλιές σημειώσεις EXE.","#FFCB79");else Synced();
             if(update)Render(false);
         }catch(UnauthorizedAccessException ex){
-            loading=false;Logout();Alert("LoginError",ex.Message);
+            if(!Visible("Overlay")){loading=false;Logout();Alert("LoginError",ex.Message);}
         }catch(Exception ex){
             Status(ex.Message,"#FF9F9F");
         }finally{
@@ -330,7 +415,7 @@ sealed partial class Planner {
                     VerticalAlignment=VerticalAlignment.Center,HorizontalAlignment=HorizontalAlignment.Center};
                 dot.Child=mark;
             }
-            var b=new Button{Padding=new Thickness(0),Width=34,Height=33,Content=dot,ToolTip=ColorNames[i],
+            var b=new Button{Padding=new Thickness(0),Width=editor?34:31,Height=33,Content=dot,ToolTip=ColorNames[i],
                 Background=chosen?Ink("#30394F"):Brushes.Transparent};
             System.Windows.Automation.AutomationProperties.SetName(b,ColorNames[i]);
             b.Click+=(s,e)=>{
@@ -338,6 +423,13 @@ sealed partial class Planner {
                 else{filter=filter==idx?-1:idx;Render();}
             };
             panel.Children.Add(b);
+        }
+        if(!editor){
+            var clear=new Button{Content=Icon("close",16),ToolTip="Καθαρισμός χρώματος · Όλα τα χρώματα",
+                Width=31,Height=33,Padding=new Thickness(0),IsEnabled=filter>=0};
+            System.Windows.Automation.AutomationProperties.SetName(clear,"Όλα τα χρώματα");
+            clear.Click+=(s,e)=>{filter=-1;Render();};
+            panel.Children.Add(clear);
         }
     }
     void SetMode(bool list){
@@ -401,14 +493,14 @@ sealed partial class Planner {
         var content=new Grid();
         string date=new DateTime(1970,1,1,0,0,0,DateTimeKind.Utc).AddMilliseconds(n.updated).ToLocalTime()
             .ToString("dd MMM  ·  HH:mm",CultureInfo.GetCultureInfo("el-GR"));
-        var title=new TextBlock{ToolTip=n.client,Text=n.client,TextTrimming=TextTrimming.CharacterEllipsis,FontSize=listMode?17:19,
+        var title=new TextBlock{ToolTip=n.client,Text=String.IsNullOrWhiteSpace(n.client)?"Χωρίς τίτλο":n.client,TextTrimming=TextTrimming.CharacterEllipsis,FontSize=listMode?17:19,
             FontWeight=FontWeights.SemiBold,Foreground=Ink(n.done?"#B7BFD6":"#F9FAFF"),
             VerticalAlignment=VerticalAlignment.Top,Margin=listMode?new Thickness(24,16,212,0):new Thickness(17,48,17,0)};
         if(n.done)title.TextDecorations=TextDecorations.Strikethrough;
         var body=new TextBlock{Text=n.note,TextWrapping=listMode?TextWrapping.NoWrap:TextWrapping.Wrap,FontSize=14,
             LineHeight=21,TextTrimming=TextTrimming.CharacterEllipsis,Foreground=Ink("#C1C9DE"),
             Margin=listMode?new Thickness(24,45,212,0):new Thickness(17,83,17,46)};
-        var time=new TextBlock{Text=date,Foreground=Ink("#AEB9D2"),FontSize=12,
+        var time=new TextBlock{Text=row.source==null?"EXE · "+date:date,Foreground=Ink("#AEB9D2"),FontSize=12,
             HorizontalAlignment=listMode?HorizontalAlignment.Right:HorizontalAlignment.Left,
             VerticalAlignment=listMode?VerticalAlignment.Center:VerticalAlignment.Top,
             Margin=listMode?new Thickness(0,0,101,0):new Thickness(34,17,0,0)};
@@ -440,8 +532,12 @@ sealed partial class Planner {
     void Edit(Row row){
         if(!loaded||busy||updating||Visible("Overlay"))return;
         editing=row;
+        draftId=Guid.NewGuid().ToString("N");
+        Input("Subject").MaxLength=row!=null&&row.source==null?200:160;
         var n=row==null?new Note{color=filter<0?0:filter}:row.value;
         Label("EditTitle").Text=row==null?"Νέα σημείωση":"Επεξεργασία σημείωσης";
+        if(row!=null && row.source==null)Label("EditTitle").Text="Παλιά σημείωση · μόνο EXE";
+        if(row!=null && row.source!=null && (string)row.source["kind"]=="list")Label("EditTitle").Text="Λίστα · ένα στοιχείο ανά γραμμή";
         Input("Subject").Text=n.client??"";Input("Body").Text=n.note??"";
         foreach(var box in new[]{Input("Subject"),Input("Body")}){box.IsUndoEnabled=false;box.IsUndoEnabled=true;}
         Input("Body").ScrollToHome();
@@ -462,14 +558,17 @@ sealed partial class Planner {
         Input("Body").Clear();Input("Subject").Clear();editing=null;changed=false;Btn("Create").Focus();
     }
     async void Delete(){
-        if(!busy&&editing!=null&&MessageBox.Show(window,"Να διαγραφεί η σημείωση «"+editing.value.client+"»;","Planner",
+        if(!busy&&editing!=null&&MessageBox.Show(window,"Να διαγραφεί από όλες τις συνδεδεμένες συσκευές η σημείωση «"+editing.value.client+"»;","Planner",
            MessageBoxButton.YesNo,MessageBoxImage.Question,MessageBoxResult.No)==MessageBoxResult.Yes)
             await Save(editing,null);
     }
     async void SaveEditor(){
-        var n=new Note{client=Input("Subject").Text.Trim(),note=Input("Body").Text.Trim(),color=editColor,
+        var n=new Note{client=Input("Subject").Text,note=Input("Body").Text,color=editColor,
             pin=Get<CheckBox>("Pin").IsChecked==true,done=Get<CheckBox>("Done").IsChecked==true};
-        if(n.client==""||n.note==""){Alert("EditError","Συμπλήρωσε τίτλο και κείμενο.");return;}
+        if(String.IsNullOrWhiteSpace(n.client)&&String.IsNullOrWhiteSpace(n.note)){
+            Alert("EditError","Συμπλήρωσε τίτλο ή κείμενο.");return;}
+        if(editing!=null&&editing.source==null&&(String.IsNullOrWhiteSpace(n.client)||String.IsNullOrWhiteSpace(n.note))){
+            Alert("EditError","Συμπλήρωσε τίτλο και κείμενο.");return;}
         await Save(editing,n);
     }
     async Task Toggle(Row row,bool pin){
@@ -488,7 +587,10 @@ sealed partial class Planner {
         Get<Grid>("Overlay").IsEnabled=false;
         Alert("EditError","");Status("Αποθήκευση…","#8C9AFF");
         try{
-            var row=await Call<Row>("work",new{key=old==null?Guid.NewGuid().ToString("N"):old.key,@base=old==null?null:old.version,value});
+            Row row;
+            if(old!=null&&old.source==null)
+                row=await Call<Row>("work",new{key=old.key,@base=old.version,value});
+            else row=await WriteCloud(old,value);
             if(old!=null)rows.RemoveAll(x=>x.key==old.key);
             if(value!=null)rows.Add(row);
             Synced();

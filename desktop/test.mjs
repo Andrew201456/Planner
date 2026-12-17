@@ -2,9 +2,9 @@ import app from '../worker/index.mjs';
 import {DatabaseSync} from 'node:sqlite';
 import assert from 'node:assert/strict';
 const db=new DatabaseSync(':memory:');
-const env={PASSWORD:'test',DB:{batch:list=>list.map(x=>x.run()),prepare(sql){
+const env={PASSWORD:'test',DB:{batch:list=>list.map(x=>x.batchResult()),prepare(sql){
  let p=db.prepare(sql),a=[];
- return {bind(...v){a=v;return this},run(){return {meta:p.run(...a)}},all(){return {results:p.all(...a)}},first(k){let r=p.get(...a);return k?r?.[k]:r??null}}
+ return {batchResult(){return p.columns().length?this.all():this.run()},bind(...v){a=v;return this},run(){return {meta:p.run(...a)}},all(){return {results:p.all(...a)}},first(k){let r=p.get(...a);return k?r?.[k]:r??null}}
 }}};
 let token="";
 async function call(path,body,status=200){
@@ -33,3 +33,17 @@ await call("work",entry,409);
 await call("work",{...entry,base:saved.version,value:null});
 assert.equal((await call("work")).records.length,0);
 console.log("PASS");
+
+const version=n=>String(1800000000000+n).padStart(16,"0")+"-"+crypto.randomUUID();
+const key="note:sync";
+const value={id:"sync",title:"Λίστα",kind:"list",text:"",items:[{label:"Α",done:true}],bookId:"personal",date:"2026-12-17",completed:false,updated:1800000000000,desktopPin:true,desktopColor:3};
+const created=await call("planner",{key,value,base:null,version:version(1)});
+assert.deepEqual((await call("planner?after=")).records,[created]);
+const edited=await call("planner",{key,value:{...value,title:"Web"},base:created.version,version:version(2)});
+assert.equal(edited.value.title,"Web");
+assert.deepEqual(await call("planner",{key,value,base:created.version,version:version(3)}),edited);
+assert.deepEqual(await call("planner",{key,value:null,base:created.version,version:version(4)}),edited);
+const deleted=await call("planner",{key,value:null,base:edited.version,version:version(5)});
+assert.equal(deleted.value,null);
+assert.deepEqual(await call("planner",{key,value,base:edited.version,version:version(6)}),deleted);
+console.log("Shared notes PASS");

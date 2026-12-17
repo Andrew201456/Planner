@@ -43,6 +43,17 @@ sealed partial class Planner {
         if(p.Get<WrapPanel>("Cards").Children.Count!=1)throw new Exception("Filter failed");
         p.Reset();p.filter=2;p.Render();
         if(p.Get<WrapPanel>("Cards").Children.Count!=2)throw new Exception("Palette failed");
+        var clear=(Button)p.Get<StackPanel>("Palette").Children[5];
+        clear.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        if(p.filter!=-1||p.Get<WrapPanel>("Cards").Children.Count!=6)throw new Exception("Clear failed");
+        var json=new System.Web.Script.Serialization.JavaScriptSerializer();
+        var wire=json.Serialize(new {key="note:a",version="v1",value=new {id="a",kind="list",title="",text="",date="2026-12-17",
+            bookId="personal",items=new[]{new {label="milk",done=true},new {label="milk",done=false}},updated=1800000000000L}});
+        var cloud=FromCloud(json.Deserialize<Cloud>(wire),p.books);
+        if(cloud.value.note!="milk\nmilk")throw new Exception("Read checklist");
+        var updated=Payload(cloud,new Note{client="test",note="milk\r\nmilk\r\nnew",color=2},"a",NowMs(),"");
+        if(!true.Equals(System.Linq.Enumerable.First(Items(updated))["done"])||(string)updated["date"]!="2026-12-17"||
+            (string)updated["bookId"]!="personal"||System.Linq.Enumerable.Count(Items(updated))!=3)throw new Exception("Write checklist");
         p.Edit(null);p.Snap("create",830,560);p.CloseEdit();
         p.window.Close();
     }
