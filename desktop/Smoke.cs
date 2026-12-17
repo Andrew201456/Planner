@@ -65,7 +65,14 @@ sealed partial class Planner {
         p.CloseForm();p.OpenForm("sweet",null);if(!Yes(p.BuildRecord(),"ate"))throw new Exception("Sweet");
         p.CloseForm();p.Go(0);p.Edit(cloud);
         if(!p.Input("Body").Text.StartsWith("[x] milk"))throw new Exception("Checklist status");
-        p.CloseEdit();p.window.Close();
+        p.CloseEdit();
+        p.hidden.Add("tab0");p.hidden.Add("tab1");p.Go(0);
+        if(p.tab!=4)throw new Exception("Sidebar fallback");
+        for(int i=0;i<5;i++)p.hidden.Add("tab"+i);
+        p.Render();if(p.tab!=5)throw new Exception("Preferences unavailable");
+        p.hidden.Clear();p.hidden.Add("colors");p.hidden.Add("filter1");p.Go(0);
+        if(p.Visible("ColorGroup")||p.Get<StackPanel>("Navigation").Children.Count!=3)throw new Exception("Hidden filters");
+        p.window.Close();
     }
 }
 class Smoke {

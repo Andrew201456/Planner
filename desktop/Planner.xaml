@@ -167,9 +167,11 @@
               <StackPanel Name="Tabs"/>
               <StackPanel Name="NoteFilters">
               <StackPanel Name="Navigation"/>
+              <StackPanel Name="ColorGroup">
               <Border Background="#2A3043" Height="1" Margin="11,12,11,12"/>
               <TextBlock Style="{StaticResource caption}" Text="ΧΡΩΜΑΤΑ"/>
               <StackPanel Name="Palette" Orientation="Horizontal" HorizontalAlignment="Center"/>
+              </StackPanel>
               </StackPanel>
             </StackPanel></ScrollViewer>
             <StackPanel Grid.Row="3">

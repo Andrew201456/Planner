@@ -20,7 +20,7 @@ using Microsoft.Win32;
 using System.Web.Script.Serialization;
 using System.Collections.Generic;
 using System.Threading.Tasks;
-[assembly:System.Reflection.AssemblyVersion("1.3.0.0")]
+[assembly:System.Reflection.AssemblyVersion("1.3.1.0")]
 class Note {
  public string client,note,date,bookId;public bool[] checks;
  public bool done,pin;
@@ -253,6 +253,7 @@ sealed partial class Planner {
         Home();await Sync();
     }
     void Home(){
+        ReadSidebar();
         Label("Username").Text=user;Label("Username").ToolTip=user;
         Label("Avatar").Text=user.Substring(0,1).ToUpperInvariant();
         Show("SignIn",false);Show("Dashboard",true);Reset();Fade(Get<Grid>("Dashboard"));timer.Start();
@@ -396,6 +397,7 @@ sealed partial class Planner {
         var nav=Get<StackPanel>("Navigation");nav.Children.Clear();
         int[] counts={rows.Count,rows.Count(r=>r.value.pin),rows.Count(r=>!r.value.done),rows.Count(r=>r.value.done)};
         for(int i=0;i<Sections.Length;i++){
+            if(hidden.Contains("filter"+i))continue;
             int index=i;
             var line=new DockPanel();
             var badge=new TextBlock{Text=counts[i].ToString(),FontSize=12,VerticalAlignment=VerticalAlignment.Center,
@@ -407,7 +409,7 @@ sealed partial class Planner {
             if(section==i){
                 btn.Background=Ink("#2A3456");btn.Foreground=Ink("#C1D0FF");btn.BorderBrush=Ink("#35446D");
             }else btn.FontWeight=FontWeights.Normal;
-            btn.Click+=(s,e)=>{section=index;filter=-1;Render();};
+            btn.Click+=(s,e)=>{section=section==index?0:index;filter=-1;Render();};
             nav.Children.Add(btn);
         }
         Palette(false);

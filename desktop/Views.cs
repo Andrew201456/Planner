@@ -74,11 +74,59 @@ sealed partial class Planner {
     void Go(int index){
         tab=index;bookFilter=null;section=0;filter=-1;Input("Search").Clear();Render();Fade(Get<StackPanel>("Page"));
     }
+    HashSet<string> hidden=new HashSet<string>();
+    string SidebarPath(){
+        using(var sha=System.Security.Cryptography.SHA256.Create()){
+            return Path.Combine(dir,"sidebar-"+BitConverter.ToString(sha.ComputeHash(System.Text.Encoding.UTF8.GetBytes(user)))+".txt");
+        }
+    }
+    void ReadSidebar(){
+        hidden.Clear();
+        if(user=="demo"&&token=="")return;
+        try{if(File.Exists(SidebarPath()))hidden=new HashSet<string>(File.ReadAllLines(SidebarPath()));}
+        catch(IOException){}catch(UnauthorizedAccessException){}
+    }
+    void ChangeSidebar(string key,bool show){
+        var next=new HashSet<string>(hidden);
+        if(key==null)next.Clear();else if(show)next.Remove(key);else next.Add(key);
+        try{
+            Directory.CreateDirectory(dir);
+            File.WriteAllLines(SidebarPath(),next.ToArray());
+            hidden=next;
+        }catch(Exception ex){Message("Δεν αποθηκεύτηκαν οι επιλογές. "+ex.Message);}
+        Render(false);
+    }
+    void Option(Panel panel,string key,string title){
+        var check=new CheckBox{Content=title,IsChecked=!hidden.Contains(key),Margin=new Thickness(5,6,0,6)};
+        check.Click+=(s,e)=>ChangeSidebar(key,check.IsChecked==true);
+        panel.Children.Add(check);
+    }
+    bool Available(int i){
+        return i==5||(!hidden.Contains("tab"+i)&&(i!=1||Enabled("calendar"))&&(i!=2||Enabled("food")));
+    }
+    void SidebarOptions(Panel page){
+        var box=Box(page);
+        var line=new DockPanel();box.Children.Add(line);
+        Right(line,Act("Εμφάνιση όλων",()=>ChangeSidebar(null,true)));
+        line.Children.Add(Txt("Πλαϊνή μπάρα",18));
+        box.Children.Add(Txt("Αυτόματη αποθήκευση μόνο σε αυτό το PC για τον λογαριασμό σου.",12,"#A6B1CF"));
+        var grid=new UniformGrid{Columns=2};box.Children.Add(grid);
+        var left=new StackPanel();var right=new StackPanel();grid.Children.Add(left);grid.Children.Add(right);
+        left.Children.Add(Txt("Ενότητες",14,"#9DBBFF"));
+        foreach(int i in new[]{1,0,4,2,3})Option(left,"tab"+i,tabs[i]);
+        right.Children.Add(Txt("Φίλτρα σημειώσεων",14,"#9DBBFF"));
+        for(int i=0;i<4;i++)Option(right,"filter"+i,i==0?"Όλες":Sections[i]);
+        Option(right,"colors","Χρώματα");Option(left,"export","Εξαγωγή");
+        if(!Enabled("calendar")||!Enabled("food"))box.Children.Add(Txt("Οι ενότητες που έχεις απενεργοποιήσει στον λογαριασμό παραμένουν κρυφές.",12,"#FFCB79"));
+    }
     void RenderTabs(){
-        if((tab==1&&!Enabled("calendar"))||(tab==2&&!Enabled("food")))tab=0;
+        if(!Available(tab)&&!(tab==0&&bookFilter!=null))tab=new[]{0,1,4,2,3,5}.First(Available);
+        if(hidden.Contains("filter"+section))section=0;
+        if(hidden.Contains("colors"))filter=-1;
+        Show("ColorGroup",!hidden.Contains("colors"));Show("Export",!hidden.Contains("export"));
         var nav=Get<StackPanel>("Tabs");nav.Children.Clear();
         foreach(int i in new[]{1,0,4,2,3,5}){
-            if((i==1&&!Enabled("calendar"))||(i==2&&!Enabled("food")))continue;
+            if(!Available(i))continue;
             int k=i;
             var b=Act("",()=>Go(k));b.Content=Caption(icons[i],tabs[i],17);
             b.HorizontalContentAlignment=HorizontalAlignment.Left;
@@ -115,7 +163,8 @@ sealed partial class Planner {
         }
         header.Children.Add(Txt(tabs[tab],25));
         if(tab==5){
-            var box=Box(page);
+            SidebarOptions(page);
+            var box=Box(page);box.Children.Add(Txt("Λογαριασμός · όλες οι συσκευές",16));
             foreach(string k in new[]{"calendar","food","miniCalendar"})
                 box.Children.Add(Txt(PrefLabel(k)+(Enabled(k)?"   ·   Ενεργό":"   ·   Ανενεργό"),15,Enabled(k)?"#80E3BE":"#ACB4CA"));
             box.Children.Add(Act("Επεξεργασία προτιμήσεων",()=>OpenForm("pref",null)));return;
@@ -127,7 +176,7 @@ sealed partial class Planner {
                 var box=Box(page);var line=new DockPanel();box.Children.Add(line);
                 if(key!="")Right(line,Act("Επεξεργασία",()=>OpenForm("book",all["book:"+key])));
                 var open=Act(BookName(key)+"    ·    "+rows.Count(r=>r.value.bookId==key),()=>{
-                    Go(0);bookFilter=key;Render();
+                    tab=0;section=0;filter=-1;bookFilter=key;Input("Search").Clear();Render();
                 });open.Foreground=Ink(ColorsHex[key==""?2:books[key]]);open.HorizontalContentAlignment=HorizontalAlignment.Left;
                 line.Children.Add(open);
             }
