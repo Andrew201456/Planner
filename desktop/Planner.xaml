@@ -371,7 +371,6 @@
               <StackPanel Grid.Column="2">
                 <TextBlock Text="Ημερομηνία" FontSize="12" Foreground="#AAB8DA" FontWeight="SemiBold" Margin="2,0,0,5"/>
                 <Grid>
-                  <DatePicker Name="EventDay" Language="el-GR" Opacity="0" IsTabStop="False" IsHitTestVisible="False"/>
                   <Button Name="PickDate" HorizontalContentAlignment="Left" Background="#11172A" BorderBrush="#384461" FontSize="13" Padding="12,0"/>
                   <Button Name="NoDate" Content="×" ToolTip="Αφαίρεση ημερομηνίας" HorizontalAlignment="Right" Width="30" Padding="0" FontSize="17"/>
                 </Grid>
@@ -415,6 +414,32 @@
             </StackPanel>
             <ScrollViewer Name="FormScroll" VerticalScrollBarVisibility="Auto"><StackPanel Name="Fields" Margin="0,0,8,0"/></ScrollViewer>
           </DockPanel>
+        </Border>
+      </Grid>
+      <Grid Name="DateLayer" Background="#B0060915" Visibility="Collapsed" KeyboardNavigation.TabNavigation="Cycle" KeyboardNavigation.DirectionalNavigation="Cycle">
+        <Border Style="{StaticResource pane}" Width="370" Padding="19,17" BorderBrush="#48537A">
+          <Border.Background>
+            <LinearGradientBrush StartPoint="0,0" EndPoint="0.35,1">
+              <GradientStop Color="#252D4B" Offset="0"/>
+              <GradientStop Color="#171D30" Offset="0.55"/>
+            </LinearGradientBrush>
+          </Border.Background>
+          <StackPanel>
+            <DockPanel>
+              <Button Name="DateClose" DockPanel.Dock="Right" ToolTip="Κλείσιμο (Esc)" Width="32" Height="32" Padding="0"/>
+              <TextBlock Name="DateMonth" VerticalAlignment="Center" FontWeight="SemiBold" FontSize="20" Margin="4,0"/>
+            </DockPanel>
+            <DockPanel Margin="0,10,0,9">
+              <Button Name="DateNext" DockPanel.Dock="Right" ToolTip="Επόμενος μήνας" Width="34" Height="32" Padding="0" Background="#303B5C"/>
+              <Button Name="DatePrev" DockPanel.Dock="Right" ToolTip="Προηγούμενος μήνας" Width="34" Height="32" Padding="0" Background="#303B5C" Margin="0,0,6,0"/>
+              <TextBlock Name="DateSummary" VerticalAlignment="Center" Foreground="#BCCAFF" Margin="4,0" FontSize="13"/>
+            </DockPanel>
+            <UniformGrid Name="DateGrid" Columns="7" Rows="7"/>
+            <DockPanel Margin="0,11,0,0" LastChildFill="False">
+              <Button Name="DateToday" DockPanel.Dock="Right" Background="#323D70" Foreground="#E1E7FF" Padding="13,0"/>
+              <Button Name="DateClear" Content="Χωρίς ημερομηνία"/>
+            </DockPanel>
+          </StackPanel>
         </Border>
       </Grid>
       <Grid Name="Confirm" Background="#CC080B16" Visibility="Collapsed" KeyboardNavigation.TabNavigation="Cycle">

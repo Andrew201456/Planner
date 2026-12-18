@@ -54,11 +54,33 @@ sealed partial class Planner {
         var updated=Payload(cloud,new Note{client="test",note="milk\r\nmilk\r\nnew",color=2},"a",NowMs(),"");
         if(!true.Equals(System.Linq.Enumerable.First(Items(updated))["done"])||(string)updated["date"]!="2026-12-17"||
             (string)updated["bookId"]!="personal"||System.Linq.Enumerable.Count(Items(updated))!=3)throw new Exception("Write checklist");
-        p.Edit(null);p.Snap("create",830,560);p.CloseEdit();
+        Action<Button> press=b=>b.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        p.Edit(null);p.Snap("create",830,560);
+        press(p.Btn("PickDate"));press(p.Btn("DateToday"));
+        if(p.eventDate!=DateTime.Today)throw new Exception("Today");
+        press(p.Btn("PickDate"));press(p.Btn("DateClear"));
+        if(p.eventDate.HasValue||p.Visible("DateLayer"))throw new Exception("Clear date");
+        p.changed=false;p.CloseEdit();
         p.rows.Add(cloud);p.day=ParseDate("2026-12-17");p.Go(1);p.Snap("calendar",830,560);
         p.Edit(null);
-        if(p.Get<DatePicker>("EventDay").SelectedDate!=p.day)throw new Exception("Missing day");
+        if(p.eventDate!=p.day)throw new Exception("Missing day");
         p.CloseEdit();
+        p.day=new DateTime(2028,1,25);p.Edit(null);press(p.Btn("PickDate"));
+        if(p.Visible("DateClear")||p.Visible("NoDate"))throw new Exception("Required date");
+        press(p.Btn("DatePrev"));press(p.Btn("DateClose"));
+        if(p.changed||p.eventDate!=p.day)throw new Exception("Cancel changed draft");
+        press(p.Btn("PickDate"));press(p.Btn("DateNext"));p.Snap("dates",830,560);
+        var leap=new DateTime(2028,2,29);
+        foreach(UIElement cell in p.Get<System.Windows.Controls.Primitives.UniformGrid>("DateGrid").Children){
+            var button=cell as Button;
+            if(button!=null&&leap.Equals(button.Tag)){press(button);break;}
+        }
+        if(p.eventDate!=leap||!p.changed)throw new Exception("Leap day");
+        p.changed=false;p.CloseEdit();
+        p.Go(2);p.OpenForm("food",null);((TextBox)p.fields["name"]).Text="Test";
+        press((Button)p.fields["date"]);press(p.Btn("DateToday"));
+        if(S(p.BuildRecord(),"date")!=Iso(DateTime.Today))throw new Exception("Meal date");
+        p.CloseForm();
         for(int i=2;i<=5;i++){p.Go(i);p.Snap("page"+i);p.CreateItem();p.Snap("form"+i,830,560);p.CloseForm();}
         p.Go(2);p.OpenForm("weight",null);((TextBox)p.fields["kg"]).Text="72,5";
         if((decimal)p.BuildRecord()["kg"]!=72.5m)throw new Exception("Weight");

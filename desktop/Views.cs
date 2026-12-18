@@ -41,27 +41,97 @@ sealed partial class Planner {
         Paths["books"]="M4 4 H8 V20 H4 Z M11 4 V20 M14 5 L18 4 L21 19 L17 20 Z";
         Paths["settings"]="M3 7 H6 M10 7 H21 M3 17 H14 M18 17 H21 M6 7 A2 2 0 1 1 10 7 A2 2 0 1 1 6 7 M14 17 A2 2 0 1 1 18 17 A2 2 0 1 1 14 17";
         Click("Reject",()=>Resolve(false));Click("Accept",()=>Resolve(true));
-        Click("PickDate",()=>Get<DatePicker>("EventDay").IsDropDownOpen=true);
-        Click("NoDate",()=>Get<DatePicker>("EventDay").SelectedDate=null);
-        Get<DatePicker>("EventDay").SelectedDateChanged+=(s,e)=>{changed=true;DateCaption();};
+        Paths["prev"]="M15 5 L8 12 L15 19";
+        Paths["next"]="M9 5 L16 12 L9 19";
+        Btn("DatePrev").Content=Icon("prev",18);Btn("DateNext").Content=Icon("next",18);
+        Btn("DateToday").Content=Caption("calendar","Σήμερα",16);
+        Btn("DateClose").Content=Icon("close",17);
+        Click("DatePrev",()=>MoveMonth(-1));Click("DateNext",()=>MoveMonth(1));
+        Click("DateToday",()=>ChooseDate(DateTime.Today));
+        Click("DateClear",()=>ChooseDate(null));Click("DateClose",CloseDate);
+        var layer=Get<Grid>("DateLayer");
+        layer.MouseLeftButtonDown+=(s,e)=>{if(e.OriginalSource==layer){e.Handled=true;CloseDate();}};
+        Click("PickDate",()=>OpenDate(Btn("PickDate"),eventDate,OptionalDate(),SetEventDate));
+        Click("NoDate",()=>SetEventDate(null));
         Get<ComboBox>("Notebook").SelectionChanged+=(s,e)=>changed=true;
         Click("CancelRecord",CancelForm);Click("SubmitRecord",()=>StoreRecord(false));Click("RemoveRecord",()=>StoreRecord(true));
     }
+    DateTime? eventDate,selectedDate;
+    DateTime dateMonth;
+    Button dateAnchor;
+    Action<DateTime?> applyDate;
+    bool OptionalDate(){return tab!=1||editing!=null;}
+    void SetEventDate(DateTime? value){
+        if(eventDate!=value){eventDate=value;changed=true;DateCaption();}
+    }
+    void OpenDate(Button anchor,DateTime? value,bool optional,Action<DateTime?> apply){
+        dateAnchor=anchor;selectedDate=value;applyDate=apply;
+        var start=value??DateTime.Today;
+        dateMonth=new DateTime(start.Year,start.Month,1);
+        Label("DateSummary").Text=value.HasValue?value.Value.ToString("dddd d MMM yyyy",Greek):"Χωρίς ημερομηνία";
+        Show("DateClear",optional&&value.HasValue);
+        Show("DateLayer",true);DrawDates();Fade(Get<Grid>("DateLayer"));
+    }
+    void CloseDate(){
+        Show("DateLayer",false);applyDate=null;
+        if(dateAnchor!=null)dateAnchor.Focus();
+        dateAnchor=null;
+    }
+    void ChooseDate(DateTime? value){
+        var apply=applyDate;
+        if(apply==null||(!value.HasValue&&!Visible("DateClear")))return;
+        CloseDate();apply(value);
+    }
+    void MoveMonth(int offset){
+        if(offset<0&&!Btn("DatePrev").IsEnabled||offset>0&&!Btn("DateNext").IsEnabled)return;
+        dateMonth=dateMonth.AddMonths(offset);DrawDates();
+    }
+    void DrawDates(){
+        Label("DateMonth").Text=Greek.TextInfo.ToTitleCase(dateMonth.ToString("MMMM yyyy",Greek));
+        Btn("DatePrev").IsEnabled=dateMonth>DateTime.MinValue;
+        Btn("DateNext").IsEnabled=dateMonth<new DateTime(9999,12,1);
+        var grid=Get<UniformGrid>("DateGrid");grid.Children.Clear();
+        foreach(var name in new[]{"Δε","Τρ","Τε","Πε","Πα","Σα","Κυ"}){
+            var label=Txt(name,13,"#9BAAD0");label.HorizontalAlignment=HorizontalAlignment.Center;
+            grid.Children.Add(label);
+        }
+        int first=((int)dateMonth.DayOfWeek+6)%7;
+        int count=DateTime.DaysInMonth(dateMonth.Year,dateMonth.Month);
+        Button focus=null;
+        for(int i=0;i<42;i++){
+            int index=i-first;
+            if(index<0||index>=count){grid.Children.Add(new Border());continue;}
+            var d=dateMonth.AddDays(index);
+            var b=Act(d.Day.ToString(),()=>ChooseDate(d));
+            b.Tag=d;b.Height=36;b.Padding=new Thickness(0);b.FontSize=15;
+            b.ToolTip=d.ToString("D",Greek);
+            System.Windows.Automation.AutomationProperties.SetName(b,(string)b.ToolTip);
+            b.Foreground=Ink(i%7>=5?"#B3BFFF":"#ECF0FF");
+            if(d==selectedDate){b.Background=(Brush)window.FindResource("primary");b.Foreground=Brushes.White;}
+            else if(d==DateTime.Today){b.BorderBrush=Ink("#74CFFF");b.Foreground=Ink("#85DBFF");}
+            if(focus==null||d==(selectedDate??DateTime.Today))focus=b;
+            grid.Children.Add(b);
+        }
+        focus.Focus();Fade(grid);
+    }
     void DateCaption(){
-        var d=Get<DatePicker>("EventDay").SelectedDate;
+        var d=eventDate;
         Btn("PickDate").Content=Caption("calendar",d.HasValue?d.Value.ToString("dd MMM yyyy",Greek):"Χωρίς ημερομηνία",15);
-        Show("NoDate",d.HasValue);
+        Show("NoDate",d.HasValue&&OptionalDate());
     }
     void SetOptions(Row r){
         Show("EventOptions",r==null||r.source!=null);
-        var picker=Get<DatePicker>("EventDay");
-        picker.SelectedDate=r==null&&tab==1?day:r!=null&&!String.IsNullOrEmpty(r.value.date)?ParseDate(r.value.date):(DateTime?)null;
+        eventDate=r==null&&tab==1?day:r!=null&&!String.IsNullOrEmpty(r.value.date)?ParseDate(r.value.date):(DateTime?)null;
         DateCaption();var combo=Get<ComboBox>("Notebook");
         string id=r!=null?r.value.bookId??"":bookFilter??(books.ContainsKey("personal")?"personal":"");
         combo.ItemsSource=null;combo.DisplayMemberPath="Value";combo.SelectedValuePath="Key";
         combo.ItemsSource=books.Keys.Concat(new[]{"",id}).Distinct().Select(k=>new KeyValuePair<string,string>(k,BookName(k))).ToList();
         combo.SelectedValue=id;
-        if(tab==1&&r==null)Label("EditTitle").Text="Νέο συμβάν";
+        bool isEvent=tab==1&&(r==null||eventDate.HasValue);
+        Get<ContentControl>("NoteGlyph").Content=Icon(isEvent?"calendar":"notes",19);
+        Label("TitleHint").Text=isEvent?"Τίτλος συμβάντος":"Τίτλος σημείωσης";
+        Label("BodyHint").Text=isEvent?"Πρόσθεσε λεπτομέρειες…":"Γράψε τη σημείωσή σου…";
+        if(isEvent&&!Checklist(r))Label("EditTitle").Text=r==null?"Νέο συμβάν":"Επεξεργασία συμβάντος";
     }
     static TextBlock Txt(string s,double size=14,string color="#DAE2FA"){
         return new TextBlock{Text=s,Foreground=Ink(color),FontSize=size,FontWeight=size>=16?FontWeights.SemiBold:FontWeights.Normal,
@@ -151,6 +221,13 @@ sealed partial class Planner {
         if(!loaded||busy||updating||Visible("Form")||Visible("Overlay"))return;
         if(tab<2)Edit(null);else OpenForm(new[]{"","","food","recipe","book","pref"}[tab],null);
     }
+    Button MonthArrow(int step){
+        var b=Act("",()=>SelectDay(day.AddMonths(step)));
+        b.Content=Icon(step<0?"prev":"next",18);b.Width=34;b.Padding=new Thickness(0);
+        b.Background=Ink("#252E49");b.ToolTip=step<0?"Προηγούμενος μήνας":"Επόμενος μήνας";
+        b.IsEnabled=step<0?day.Year>1||day.Month>1:day.Year<9999||day.Month<12;
+        return b;
+    }
     void SelectDay(DateTime d){day=d;Render(false);}
     void DrawPage(bool top){
         var page=Get<StackPanel>("Page");page.Children.Clear();
@@ -158,9 +235,9 @@ sealed partial class Planner {
         if(!loaded){page.Children.Add(Txt(loading?"Συγχρονισμός…":"Δεν φορτώθηκαν τα δεδομένα. Πάτησε Συγχρονισμός."));return;}
         var header=new DockPanel();page.Children.Add(header);
         if(tab<=2){
-            Right(header,Act("›",()=>{if(day.Year<9999||day.Month<12)SelectDay(day.AddMonths(1));}));
+            Right(header,MonthArrow(1));
             Right(header,Act("Σήμερα",()=>SelectDay(DateTime.Today)));
-            Right(header,Act("‹",()=>{if(day.Year>1||day.Month>1)SelectDay(day.AddMonths(-1));}));
+            Right(header,MonthArrow(-1));
             header.Children.Add(Txt(Greek.TextInfo.ToTitleCase(day.ToString("MMMM yyyy",Greek)),24));
             CalendarView(page);
             page.Children.Add(Txt(day.ToString("dddd d MMMM",Greek),19));
@@ -235,7 +312,7 @@ sealed partial class Planner {
                 if(Lookup("weight:"+id)!=null)hues.Add("#80CFFF");
             }
             foreach(string hue in hues)dots.Children.Add(new Border{Width=5,Height=5,CornerRadius=new CornerRadius(3),Margin=new Thickness(1),Background=Ink(hue)});
-            if(d==day)b.Background=Ink("#5457BD");else if(d==DateTime.Today)b.BorderBrush=Ink("#6EAFFF");
+            if(d==day)b.Background=(Brush)window.FindResource("primary");else if(d==DateTime.Today)b.BorderBrush=Ink("#6EAFFF");
             b.ToolTip=d.ToString("D",Greek);grid.Children.Add(b);
         }
         var stats=new WrapPanel();box.Children.Add(stats);
@@ -277,7 +354,7 @@ sealed partial class Planner {
         var items=rows.Where(x=>x.value.date==Iso(day)&&Matches(x.value.client+" "+x.value.note+" "+BookName(x.value.bookId??"")))
             .OrderBy(x=>x.value.done).ThenByDescending(x=>x.value.pin).ThenByDescending(x=>x.value.updated).ToList();
         var line=new DockPanel();page.Children.Add(line);
-        var add=Act("+ Νέο συμβάν",()=>Edit(null));add.Background=Ink("#343D72");Right(line,add);
+        var add=Act("",()=>Edit(null));add.Content=Caption("plus","Νέο συμβάν",16);add.Background=Ink("#343D72");Right(line,add);
         line.Children.Add(Txt("Συμβάντα   ·   "+items.Count,15,"#B1BDDC"));
         if(items.Count==0)Box(page).Children.Add(Txt("Δεν υπάρχουν συμβάντα για αυτή τη μέρα.",14,"#99A8C6"));
         foreach(var entry in items){
@@ -295,9 +372,11 @@ sealed partial class Planner {
             var state=Txt(n.done?"Ολοκληρώθηκε":"Σε εκκρεμότητα",12,hex);state.HorizontalAlignment=HorizontalAlignment.Right;meta.Children.Add(state);
             Right(row,meta);
             var edit=Act("",()=>Edit(entry));var body=new StackPanel();
-            var title=Txt((n.pin?"◆  ":"")+Title(entry),16,n.done?"#AAB5D0":"#F5F7FF");
+            var heading=new DockPanel();
+            if(n.pin){var pin=Icon("pin",16);pin.Margin=new Thickness(0,0,6,0);heading.Children.Add(pin);}
+            var title=Txt(Title(entry),16,n.done?"#AAB5D0":"#F5F7FF");
             if(n.done)title.TextDecorations=TextDecorations.Strikethrough;
-            body.Children.Add(title);
+            heading.Children.Add(title);body.Children.Add(heading);
             string preview=Checklist(entry)?ListText(entry):n.note;
             if(String.IsNullOrEmpty(n.client))preview=String.Join("\n",preview.Split('\n').Skip(1));
             if(!String.IsNullOrWhiteSpace(preview)){
@@ -407,8 +486,14 @@ sealed partial class Planner {
             Field("name","Τι έφαγες;",300);
             Choice("meal","Κατηγορία",mealNames,d==null?mealIndex:Array.IndexOf(meals,S(d,"meal")));
             Fields.Children.Add(Txt("Ημερομηνία",13));
-            var date=new DatePicker{SelectedDate=d==null?day:ParseDate(S(d,"date")),Language=System.Windows.Markup.XmlLanguage.GetLanguage("el-GR"),Height=30};
-            date.SelectedDateChanged+=(s,e)=>changed=true;fields["date"]=date;Fields.Children.Add(date);
+            var initial=d==null?day:ParseDate(S(d,"date"));
+            var date=new Button{Tag=initial,Background=Ink("#11172A"),BorderBrush=Ink("#384461"),
+                HorizontalContentAlignment=HorizontalAlignment.Left,Content=Caption("calendar",initial.ToString("D",Greek),16)};
+            date.Click+=(sender,args)=>OpenDate(date,(DateTime)date.Tag,false,value=>{
+                if(value.Value!=(DateTime)date.Tag)changed=true;
+                date.Tag=value.Value;date.Content=Caption("calendar",value.Value.ToString("D",Greek),16);
+            });
+            fields["date"]=date;Fields.Children.Add(date);
             photo=S(d,"photo");var line=new StackPanel{Orientation=Orientation.Horizontal};
             var preview=Photo(photo);line.Children.Add(preview);
             line.Children.Add(Act("Επιλογή φωτογραφίας",()=>{
@@ -461,7 +546,7 @@ sealed partial class Planner {
             d["kg"]=kg;d["date"]=d["id"];
         }
         if(formKind=="food"){
-            var date=((DatePicker)fields["date"]).SelectedDate;if(!date.HasValue)throw new Exception("Επίλεξε ημερομηνία.");
+            var date=(DateTime?)fields["date"].Tag;if(!date.HasValue)throw new Exception("Επίλεξε ημερομηνία.");
             d["date"]=Iso(date.Value);if(!d.ContainsKey("calories"))d["calories"]=null;
             var meal=meals[((ComboBox)fields["meal"]).SelectedIndex];
             if(meal=="")d.Remove("meal");else d["meal"]=meal;

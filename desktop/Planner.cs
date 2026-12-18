@@ -20,7 +20,7 @@ using Microsoft.Win32;
 using System.Web.Script.Serialization;
 using System.Collections.Generic;
 using System.Threading.Tasks;
-[assembly:System.Reflection.AssemblyVersion("1.3.3.0")]
+[assembly:System.Reflection.AssemblyVersion("1.3.4.0")]
 class Note {
  public string client,note,date,bookId;public bool[] checks;
  public bool done,pin;
@@ -183,9 +183,15 @@ sealed partial class Planner {
     }
 
     void Keyboard(object sender,KeyEventArgs e){
+        if(Visible("DateLayer")){
+            if(e.Key==Key.Escape){CloseDate();e.Handled=true;}
+            else if(e.Key==Key.PageUp||e.Key==Key.PageDown){MoveMonth(e.Key==Key.PageUp?-1:1);e.Handled=true;}
+            else if(e.Key==Key.Enter&&System.Windows.Input.Keyboard.Modifiers!=ModifierKeys.None)e.Handled=true;
+            return;
+        }
         if(Visible("Confirm")){if(e.Key==Key.Escape){Resolve(false);e.Handled=true;}return;}
         if(updating||busy||!Visible("Dashboard"))return;
-        if(Get<ComboBox>("Notebook").IsDropDownOpen||Get<DatePicker>("EventDay").IsDropDownOpen)return;
+        if(Get<ComboBox>("Notebook").IsDropDownOpen)return;
         bool ctrl=System.Windows.Input.Keyboard.Modifiers==ModifierKeys.Control;
         if(Visible("Form")){if(e.Key==Key.Escape)CancelForm();else return;}else if(Visible("Overlay")){
             if(e.Key==Key.Escape)CloseEdit();
@@ -615,7 +621,7 @@ sealed partial class Planner {
             n.note=String.Join("\n",lines.Select(x=>x.StartsWith("[x] ",StringComparison.OrdinalIgnoreCase)||x.StartsWith("[ ] ")?x.Substring(4):x));
             if(n.note.Length>20000||lines.Length>10000){Alert("EditError","Η λίστα είναι πολύ μεγάλη.");return;}
         }
-        var chosen=Get<DatePicker>("EventDay").SelectedDate;
+        var chosen=eventDate;
         n.date=chosen.HasValue?Iso(chosen.Value):"";
         n.bookId=Get<ComboBox>("Notebook").SelectedValue as string;
         if(tab==1&&n.date==""&&editing==null){Alert("EditError","Επίλεξε ημερομηνία για το συμβάν.");return;}
