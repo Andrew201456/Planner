@@ -445,6 +445,7 @@ sealed partial class Planner {
         bool archive=section==3;
         Btn("Archive").Content=Caption(archive?"prev":"check",archive?"Ενεργές":"Αρχείο",16);
         Btn("Archive").ToolTip=(archive?"Ενεργές":"Ολοκληρωμένες")+" · "+counts[archive?0:3]+" (Ctrl+H)";
+        System.Windows.Automation.AutomationProperties.SetName(Btn("Archive"),Btn("Archive").ToolTip.ToString());
         Btn("Archive").Foreground=Ink(archive?"#CCD5FF":"#83E7CC");
         Get<Border>("CountBadge").Background=Ink(archive?"#21423F":"#303D69");
         Label("Count").Foreground=Ink(archive?"#93F0D8":"#CBD6FF");

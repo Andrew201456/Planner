@@ -53,7 +53,9 @@ sealed partial class Planner {
         p.Snap("editor");
         p.CloseEdit();
         p.Input("Search").Text="αποστολη";
-        if(p.Get<WrapPanel>("Cards").Children.Count!=2)throw new Exception("Search failed");
+        if(visibleCount()!=1)throw new Exception("Expected one active match");
+        p.SelectSection(3);
+        if(visibleCount()!=1)throw new Exception("Expected one archived match");
         p.Reset();p.section=1;p.Render();
         if(p.Get<WrapPanel>("Cards").Children.Count!=2)throw new Exception("Pins failed");
         p.section=3;p.Render();
