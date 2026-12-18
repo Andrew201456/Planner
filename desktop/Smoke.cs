@@ -28,7 +28,24 @@ sealed partial class Planner {
         string[] bodies={"Έλεγχος συγχρονισμού με το ERP και δοκιμαστική παραγγελία.","Τηλέφωνο την Παρασκευή για το νέο κατάστημα.","Νέο banner στην αρχική και αλλαγή της σειράς των προϊόντων.","Να στείλω την προσφορά για την κατασκευή του νέου site.","Έλεγχος αρχείου εισαγωγής και ενημέρωση κωδικών.","Επιβεβαίωση στοιχείων και αποστολή παραστατικού."};
         for(int i=0;i<6;i++)p.rows.Add(new Row{key=i.ToString(),version="v"+i,value=new Note{
             client=names[i],note=bodies[i],color=(i+2)%5,done=i==5,pin=i<2,updated=1797496000000-i*2503610L}});
+        p.rows[5].value.pin=true;
+        p.rows[5].value.bookId="work";p.rows[0].value.bookId="work";
+        p.rows[0].value.date=p.rows[5].value.date=Iso(DateTime.Today);
         p.Render();p.Snap("cards");
+        Func<int> visibleCount=()=>p.Get<WrapPanel>("Cards").Children.Count;
+        if(visibleCount()!=5)throw new Exception("Completed in active notes");
+        p.SelectSection(2);if(visibleCount()!=1)throw new Exception("Today");
+        p.OpenNotebook("work",0);if(visibleCount()!=1)throw new Exception("Notebook");
+        p.Btn("Archive").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        if(p.section!=3||visibleCount()!=1||p.bookFilter!="work")throw new Exception("Book archive");
+        p.Snap("archive",830,560);
+        p.Reset();p.Input("Search").Text="Τιμολόγηση";
+        if(visibleCount()!=0)throw new Exception("Search included archive");
+        p.SelectSection(3);if(visibleCount()!=1)throw new Exception("Archive search");
+        p.rows[5].value.done=false;p.Render();
+        if(visibleCount()!=0)throw new Exception("Restored in archive");
+        p.SelectSection(0);if(visibleCount()!=1)throw new Exception("Missing restored note");
+        p.rows[5].value.done=true;p.Reset();
         p.SetMode(true);p.Snap("list",830,560);
         if(p.Get<WrapPanel>("Cards").ItemWidth>p.Get<ScrollViewer>("Scroll").ActualWidth)
             throw new Exception("Card outside viewport");
@@ -42,10 +59,10 @@ sealed partial class Planner {
         p.section=3;p.Render();
         if(p.Get<WrapPanel>("Cards").Children.Count!=1)throw new Exception("Filter failed");
         p.Reset();p.filter=2;p.Render();
-        if(p.Get<WrapPanel>("Cards").Children.Count!=2)throw new Exception("Palette failed");
+        if(p.Get<WrapPanel>("Cards").Children.Count!=1)throw new Exception("Palette failed");
         var clear=(Button)p.Get<StackPanel>("Palette").Children[5];
         clear.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-        if(p.filter!=-1||p.Get<WrapPanel>("Cards").Children.Count!=6)throw new Exception("Clear failed");
+        if(p.filter!=-1||p.Get<WrapPanel>("Cards").Children.Count!=5)throw new Exception("Clear failed");
         var json=new System.Web.Script.Serialization.JavaScriptSerializer();
         var wire=json.Serialize(new {key="note:a",version="v1",value=new {id="a",kind="list",title="",text="",date="2026-12-17",
             bookId="personal",items=new[]{new {label="milk",done=true},new {label="milk",done=false}},updated=1800000000000L}});

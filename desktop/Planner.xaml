@@ -38,8 +38,8 @@
       </Setter>
     </Style>
     <LinearGradientBrush x:Key="primary" StartPoint="0,0" EndPoint="1,0.65">
-      <GradientStop Color="#4F86FC" Offset="0"/>
-      <GradientStop Color="#7155EF" Offset="1"/>
+      <GradientStop Color="#438CFA" Offset="0"/>
+      <GradientStop Color="#7952EB" Offset="1"/>
     </LinearGradientBrush>
     <Style TargetType="Button">
       <Setter Property="Background" Value="Transparent"/>
@@ -60,7 +60,16 @@
             </Grid>
             <ControlTemplate.Triggers>
               <Trigger Property="IsMouseOver" Value="True">
-                <Setter TargetName="light" Property="Opacity" Value="1"/>
+                <Trigger.EnterActions>
+                  <BeginStoryboard><Storyboard>
+                    <DoubleAnimation Storyboard.TargetName="light" Storyboard.TargetProperty="Opacity" To="1" Duration="0:0:0.12"/>
+                  </Storyboard></BeginStoryboard>
+                </Trigger.EnterActions>
+                <Trigger.ExitActions>
+                  <BeginStoryboard><Storyboard>
+                    <DoubleAnimation Storyboard.TargetName="light" Storyboard.TargetProperty="Opacity" To="0" Duration="0:0:0.16"/>
+                  </Storyboard></BeginStoryboard>
+                </Trigger.ExitActions>
                 <Setter Property="Foreground" Value="White"/>
               </Trigger>
               <Trigger Property="IsKeyboardFocused" Value="True"><Setter Property="BorderBrush" Value="#92B4FF"/></Trigger>
@@ -117,7 +126,7 @@
       </Setter>
     </Style>
     <Style x:Key="frame" TargetType="Border">
-      <Setter Property="Background" Value="#101421"/>
+      <Setter Property="Background" Value="#101629"/>
       <Setter Property="BorderBrush" Value="#32394E"/>
       <Setter Property="CornerRadius" Value="11"/>
       <Setter Property="Padding" Value="12,0"/>
@@ -127,7 +136,12 @@
     </Style>
     <Style x:Key="pane" TargetType="Border">
       <Setter Property="CornerRadius" Value="23"/>
-      <Setter Property="Background" Value="#191E30"/>
+      <Setter Property="Background">
+        <Setter.Value><LinearGradientBrush StartPoint="0,0" EndPoint="0.5,1">
+          <GradientStop Color="#222C49" Offset="0"/>
+          <GradientStop Color="#171D31" Offset="0.72"/>
+        </LinearGradientBrush></Setter.Value>
+      </Setter>
       <Setter Property="BorderThickness" Value="1"/>
       <Setter Property="BorderBrush" Value="#38405C"/>
       <Setter Property="HorizontalAlignment" Value="Center"/>
@@ -145,14 +159,14 @@
     <Grid>
       <Grid.Background>
         <RadialGradientBrush Center="0.7,0.1" GradientOrigin="0.7,0.1" RadiusX="0.7" RadiusY="1.1">
-          <GradientStop Color="#171D36" Offset="0"/>
-          <GradientStop Color="#101421" Offset="0.6"/>
-          <GradientStop Color="#0E111D" Offset="1"/>
+          <GradientStop Color="#21294C" Offset="0"/>
+          <GradientStop Color="#101629" Offset="0.6"/>
+          <GradientStop Color="#0B0F1C" Offset="1"/>
         </RadialGradientBrush>
       </Grid.Background>
       <Grid Name="Dashboard" Visibility="Collapsed">
         <Grid.ColumnDefinitions><ColumnDefinition Width="226"/><ColumnDefinition/></Grid.ColumnDefinitions>
-        <Border Background="#CB151928" BorderBrush="#272D40" BorderThickness="0,0,1,0">
+        <Border Background="#E712182A" BorderBrush="#272D40" BorderThickness="0,0,1,0">
           <Grid Margin="16,0">
             <Grid.RowDefinitions>
               <RowDefinition Height="80"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/>
@@ -166,6 +180,7 @@
             <StackPanel Margin="3,0,0,0">
               <StackPanel Name="Tabs"/>
               <StackPanel Name="NoteFilters">
+              <Border Background="#303955" Height="1" Margin="9,9,9,8"/>
               <StackPanel Name="Navigation"/>
               <StackPanel Name="ColorGroup">
               <Border Background="#2A3043" Height="1" Margin="11,12,11,12"/>
@@ -195,7 +210,7 @@
             <RowDefinition Height="76"/><RowDefinition Height="76"/><RowDefinition Height="*"/><RowDefinition Height="44"/>
           </Grid.RowDefinitions>
           <Border Style="{StaticResource frame}" Margin="32,0,166,0" HorizontalAlignment="Stretch"
-                  Height="40" Background="#801D2336" WindowChrome.IsHitTestVisibleInChrome="True">
+                  Height="40" Background="#A7202943" WindowChrome.IsHitTestVisibleInChrome="True">
             <Grid>
               <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
               <ContentControl Name="SearchIcon" Foreground="#94A1BF" VerticalAlignment="Center"/>
@@ -218,11 +233,15 @@
                 <Button Name="List" Width="36" Height="30" Padding="0" ToolTip="Λίστα"/>
               </StackPanel>
             </Border>
-            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-              <TextBlock Name="Heading" Text="Σημειώσεις" FontWeight="SemiBold" FontSize="28"/>
-              <Border Name="CountBadge" Margin="13,4,0,0" VerticalAlignment="Center" CornerRadius="8" Padding="8,3" Background="#293254">
-                <TextBlock Name="Count" FontWeight="SemiBold" Foreground="#AFBEFF" FontSize="13"/>
-              </Border>
+            <Button DockPanel.Dock="Right" Name="Archive" Background="#212C46" BorderBrush="#394769" FontSize="13" Height="38" Margin="0,0,10,0" Padding="11,0"/>
+            <StackPanel VerticalAlignment="Center" Margin="0,0,8,0">
+              <DockPanel HorizontalAlignment="Left">
+                <Border Name="CountBadge" DockPanel.Dock="Right" Margin="6,0,4,0" VerticalAlignment="Center" CornerRadius="10" Padding="8,3" Background="#303D69">
+                  <TextBlock Name="Count" FontWeight="SemiBold" Foreground="#CBD6FF" FontSize="13"/>
+                </Border>
+                <TextBlock Name="Heading" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" FontSize="23" VerticalAlignment="Center"/>
+              </DockPanel>
+              <TextBlock Name="ContextLine" Foreground="#A5B6DA" FontSize="12" Margin="1,3,0,0" TextTrimming="CharacterEllipsis"/>
             </StackPanel>
           </DockPanel>
           <ScrollViewer Grid.Row="2" Name="Scroll" Margin="25,0,15,0" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto" PanningMode="VerticalOnly">

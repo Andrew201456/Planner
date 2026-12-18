@@ -20,7 +20,7 @@ using Microsoft.Win32;
 using System.Web.Script.Serialization;
 using System.Collections.Generic;
 using System.Threading.Tasks;
-[assembly:System.Reflection.AssemblyVersion("1.3.5.0")]
+[assembly:System.Reflection.AssemblyVersion("1.4.0.0")]
 class Note {
  public string client,note,date,bookId;public bool[] checks;
  public bool done,pin;
@@ -44,8 +44,8 @@ sealed partial class Planner {
     static readonly string session=Path.Combine(dir,"session.bin");
     static readonly string[] ColorsHex={"#B29AFC","#FFCB79","#7BBBFF","#6DE0BF","#FF8E9E"};
     static readonly string[] ColorNames={"Λιλά","Κίτρινο","Μπλε","Μέντα","Κοραλλί"};
-    static readonly string[] Sections={"Όλες οι σημειώσεις","Καρφιτσωμένες","Εκκρεμότητες","Ολοκληρωμένες"};
-    static readonly string[] Symbols={"notes","pin","clock","check"};
+    static readonly string[] Sections={"Ενεργές","Καρφιτσωμένες","Σήμερα","Ολοκληρωμένες"};
+    static readonly string[] Symbols={"notes","pin","calendar","check"};
     readonly DispatcherTimer timer=new DispatcherTimer{Interval=TimeSpan.FromSeconds(10)};
     readonly Window window;
     string token="", user="";
@@ -68,7 +68,21 @@ sealed partial class Planner {
             item.BeginAnimation(UIElement.OpacityProperty,new DoubleAnimation(0,1,TimeSpan.FromMilliseconds(165)){FillBehavior=FillBehavior.Stop});
     }
 
+    static void Enter(FrameworkElement item){
+        if(!SystemParameters.ClientAreaAnimation)return;
+        Fade(item);
+        var move=new TranslateTransform();
+        item.RenderTransform=move;
+        move.BeginAnimation(TranslateTransform.YProperty,new DoubleAnimation(9,0,TimeSpan.FromMilliseconds(205)){
+            EasingFunction=new QuadraticEase{EasingMode=EasingMode.EaseOut},FillBehavior=FillBehavior.Stop});
+    }
+    void Transition(){
+        if(tab!=0)Enter(Get<StackPanel>("Page"));
+        else if(Visible("Empty"))Enter(Get<Grid>("Empty"));
+        else Enter(Get<WrapPanel>("Cards"));
+    }
     static readonly Dictionary<string,string> Paths=new Dictionary<string,string>{
+        {"undo","M9 4 L3 10 L9 16 M4 10 H14 Q21 10 21 18 V20"},
         {"plus","M12 5 V19 M5 12 H19"},
         {"search","M17.5 10.5 A7 7 0 1 1 3.5 10.5 A7 7 0 1 1 17.5 10.5 M16 16 L21 21"},
         {"notes","M6 3 H18 Q20 3 20 5 V15 L14 21 H6 Q4 21 4 19 V5 Q4 3 6 3 Z M14 21 V16 Q14 15 15 15 H20 M8 8 H16 M8 12 H13"},
@@ -158,7 +172,16 @@ sealed partial class Planner {
         Click("Login",()=>Login(false));Click("Logout",Logout);
         Click("Export",Export);Click("Updates",UpdateApp);Click("LoginUpdate",UpdateApp);
         Click("Refresh",async ()=>await Sync());
-        Click("Create",CreateItem);Click("Start",()=>{if(!loaded)Retry();else if(rows.Count==0)Edit(null);else Reset();});
+        Click("Create",CreateItem);
+        Click("Archive",()=>SelectSection(section==3?0:3));
+        Click("Start",()=>{
+            if(!loaded)Retry();
+            else if(section==0&&filter<0&&Input("Search").Text.Trim()=="")Edit(null);
+            else {
+                if(filter<0&&Input("Search").Text.Trim()=="")section=0;
+                filter=-1;Input("Search").Clear();Render();Transition();
+            }
+        });
         Click("Tiles",()=>SetMode(false));Click("List",()=>SetMode(true));
         Click("ResetSearch",()=>{Input("Search").Clear();Input("Search").Focus();});
         Click("Cancel",CloseEdit);Click("CloseEdit",CloseEdit);
@@ -198,6 +221,7 @@ sealed partial class Planner {
             else if(ctrl&&e.Key==Key.Enter)SaveEditor();
             else return;
         }else if(ctrl&&e.Key==Key.N)CreateItem();
+        else if(ctrl&&tab==0&&e.Key==Key.H)SelectSection(section==3?0:3);
         else if(ctrl&&(e.Key==Key.F||e.Key==Key.K)){Input("Search").Focus();Input("Search").SelectAll();}
         else if(e.Key==Key.Escape)Reset();
         else if(e.Key==Key.F5)Retry();
@@ -381,7 +405,7 @@ sealed partial class Planner {
                 .SequenceEqual(rows.Select(r=>r.key+":"+r.version+":"+r.value.color));
             if(full)fullRead=DateTime.UtcNow;all=next;books=colors;rows=result;loaded=true;
             if(failed)Status("Δεν ανανεώθηκαν οι παλιές σημειώσεις EXE.","#FFCB79");else Synced();
-            if(update)Render(false);
+            if(update||(tab==0&&lastDay!=Iso(DateTime.Today)))Render(false);
         }catch(UnauthorizedAccessException ex){
             if(!Visible("Overlay")&&!Visible("Form")){loading=false;Logout();Alert("LoginError",ex.Message);}
         }catch(Exception ex){
@@ -404,9 +428,26 @@ sealed partial class Planner {
         tab=0;bookFilter=null;section=0;filter=-1;
         if(Input("Search").Text.Length>0)Input("Search").Clear();else Render();
     }
+    void SelectSection(int index){
+        section=index;filter=-1;Render();Transition();
+    }
+    bool InSection(Note note,int index,string today){
+        if(note.done)return index==3;
+        return index==0||index==1&&note.pin||index==2&&note.date==today;
+    }
+    bool InBook(Note note){return bookFilter==null||(note.bookId??"")==bookFilter;}
+    string lastDay;
     void Navigation(){
         var nav=Get<StackPanel>("Navigation");nav.Children.Clear();
-        int[] counts={rows.Count,rows.Count(r=>r.value.pin),rows.Count(r=>!r.value.done),rows.Count(r=>r.value.done)};
+        string today=Iso(DateTime.Today);
+        lastDay=today;
+        var counts=Enumerable.Range(0,Sections.Length).Select(i=>rows.Count(r=>InBook(r.value)&&InSection(r.value,i,today))).ToArray();
+        bool archive=section==3;
+        Btn("Archive").Content=Caption(archive?"prev":"check",archive?"Ενεργές":"Αρχείο",16);
+        Btn("Archive").ToolTip=(archive?"Ενεργές":"Ολοκληρωμένες")+" · "+counts[archive?0:3]+" (Ctrl+H)";
+        Btn("Archive").Foreground=Ink(archive?"#CCD5FF":"#83E7CC");
+        Get<Border>("CountBadge").Background=Ink(archive?"#21423F":"#303D69");
+        Label("Count").Foreground=Ink(archive?"#93F0D8":"#CBD6FF");
         for(int i=0;i<Sections.Length;i++){
             if(hidden.Contains("filter"+i))continue;
             int index=i;
@@ -414,13 +455,13 @@ sealed partial class Planner {
             var badge=new TextBlock{Text=counts[i].ToString(),FontSize=12,VerticalAlignment=VerticalAlignment.Center,
                 Foreground=Ink(section==i?"#BFCBFF":"#93A0BD")};
             DockPanel.SetDock(badge,Dock.Right);line.Children.Add(badge);
-            line.Children.Add(Caption(Symbols[i],i==0?"Όλες":Sections[i],19));
+            line.Children.Add(Caption(Symbols[i],Sections[i],19));
             var btn=new Button{Content=line,Height=33,Padding=new Thickness(11,0,13,0),
                 HorizontalContentAlignment=HorizontalAlignment.Stretch,Margin=new Thickness(0,1,0,1)};
             if(section==i){
                 btn.Background=Ink("#2A3456");btn.Foreground=Ink("#C1D0FF");btn.BorderBrush=Ink("#35446D");
             }else btn.FontWeight=FontWeights.Normal;
-            btn.Click+=(s,e)=>{section=section==index?0:index;filter=-1;Render();};
+            btn.Click+=(s,e)=>{SelectSection(index);};
             nav.Children.Add(btn);
         }
         Palette(false);
@@ -463,7 +504,7 @@ sealed partial class Planner {
             Btn(key).Background=active?Ink("#303D64"):Brushes.Transparent;
             Btn(key).Foreground=Ink(active?"#BDCFFF":"#98A5BE");
         }
-        Render();
+        Render();if(Visible("Dashboard"))Transition();
     }
     void Fit(){
         var panel=Get<WrapPanel>("Cards");
@@ -481,27 +522,35 @@ sealed partial class Planner {
         if(tab!=0){Show("Empty",false);Show("Scroll",false);DrawPage(scrollTop);return;}
         Navigation();
         var query=Input("Search").Text.Trim();
-        var results=rows.Where(r=>(section==0||section==1&&r.value.pin||section==2&&!r.value.done||section==3&&r.value.done)
-             &&(filter<0||filter==r.value.color)&&(bookFilter==null||r.value.bookId==bookFilter)
-             && CultureInfo.CurrentCulture.CompareInfo.IndexOf(r.value.client+" "+r.value.note,query,
-                CompareOptions.IgnoreCase|CompareOptions.IgnoreNonSpace)>=0)
-            .OrderByDescending(r=>r.value.pin).ThenBy(r=>r.value.done).ThenByDescending(r=>r.value.updated).ToList();
-        Label("Heading").Text=query!=""?"Αποτελέσματα":section==0?"Σημειώσεις":Sections[section];
-        if(bookFilter!=null)Label("Heading").Text=BookName(bookFilter);
+        string today=Iso(DateTime.Today);
+        var results=rows.Where(r=>InBook(r.value)&&InSection(r.value,section,today)
+             &&(filter<0||filter==r.value.color)&&Matches(r.value.client+" "+r.value.note+" "+BookName(r.value.bookId??"")))
+            .OrderByDescending(r=>section!=3&&r.value.pin).ThenByDescending(r=>r.value.updated).ToList();
+        Label("Heading").Text=section==0?(bookFilter==null?"Σημειώσεις":BookName(bookFilter)):Sections[section];
+        Label("Heading").ToolTip=Label("Heading").Text;
+        var context=new List<string>();
+        if(bookFilter!=null&&section!=0)context.Add(BookName(bookFilter));
+        if(query!="")context.Add("Αναζήτηση «"+query+"»");
+        if(filter>=0)context.Add(ColorNames[filter]);
+        if(context.Count==0)context.Add(section==3?"Επαναφορά με ένα κλικ":Greek.TextInfo.ToTitleCase(DateTime.Today.ToString("dddd d MMMM",Greek)));
+        Label("ContextLine").Text=String.Join("   ·   ",context);
+        Label("ContextLine").ToolTip=Label("ContextLine").Text;
         Label("Count").Text=results.Count.ToString();Show("CountBadge",results.Count>0);
         Btn("Export").IsEnabled=loaded&&rows.Count>0;Btn("Create").IsEnabled=loaded;
         var panel=Get<WrapPanel>("Cards");panel.Children.Clear();
         bool empty=results.Count==0;
         Show("Empty",empty);Show("Scroll",!empty);
         if(empty){
-            bool first=rows.Count==0;
+            bool filtered=query!=""||filter>=0;
             Label("EmptyTitle").Text=!loaded?(loading?"Συγχρονισμός…":"Δεν φορτώθηκαν οι σημειώσεις"):
-                first?"Η πρώτη σου σημείωση":"Δεν βρέθηκαν σημειώσεις";
+                filtered?"Δεν βρέθηκαν σημειώσεις":section==3?"Το αρχείο είναι άδειο":section==2?"Καμία εκκρεμότητα για σήμερα":
+                section==1?"Δεν υπάρχουν καρφιτσωμένες":rows.Count==0?"Η πρώτη σου σημείωση":"Καμία ενεργή σημείωση";
             Label("EmptyText").Text=!loaded?(loading?"":"Έλεγξε τη σύνδεσή σου και δοκίμασε ξανά."):
-                first?"Κράτησε εδώ ιδέες, αιτήματα και εκκρεμότητες.":"Δοκίμασε άλλη αναζήτηση ή άλλαξε φίλτρο.";
+                filtered?"Δοκίμασε άλλη αναζήτηση ή άλλαξε φίλτρο.":section==3?"Εδώ θα βρίσκεις τις ολοκληρωμένες σημειώσεις.":
+                section==0?"Οι ολοκληρωμένες σημειώσεις βρίσκονται στο Αρχείο.":"Δες όλες τις ενεργές σημειώσεις.";
             Show("Start",loaded||!loading);
-            Btn("Start").Content=!loaded?Caption("refresh","Δοκιμή ξανά"):first?
-                Caption("plus","Δημιουργία σημείωσης",20):Caption("close","Καθαρισμός φίλτρων");
+            Btn("Start").Content=!loaded?Caption("refresh","Δοκιμή ξανά"):filtered?Caption("close","Καθαρισμός φίλτρων"):
+                section==0?Caption("plus","Νέα σημείωση"):Caption("prev","Ενεργές σημειώσεις");
         }else{
             foreach(var r in results)panel.Children.Add(Card(r));
             Fit();
@@ -514,8 +563,8 @@ sealed partial class Planner {
         var accent=Ink("#"+tint);
         var grid=new Grid{Margin=new Thickness(7),Height=listMode?86:211};
         var frame=new Border{CornerRadius=new CornerRadius(17),BorderThickness=new Thickness(1),
-            BorderBrush=Ink("#47"+tint),Background=new LinearGradientBrush(Ink("#36"+tint).Color,Ink("#0A"+tint).Color,65)};
-        grid.Children.Add(new Border{Background=Ink("#181D2E"),CornerRadius=new CornerRadius(17)});
+            BorderBrush=Ink("#47"+tint),Background=new LinearGradientBrush(Ink("#31"+tint).Color,Ink("#03"+tint).Color,32)};
+        grid.Children.Add(new Border{Background=Ink("#171F34"),CornerRadius=new CornerRadius(17)});
         grid.Children.Add(frame);
         var content=new Grid();
         string date=new DateTime(1970,1,1,0,0,0,DateTimeKind.Utc).AddMilliseconds(n.updated).ToLocalTime()
@@ -537,6 +586,10 @@ sealed partial class Planner {
             HorizontalAlignment=listMode?HorizontalAlignment.Right:HorizontalAlignment.Left,
             VerticalAlignment=listMode?VerticalAlignment.Center:VerticalAlignment.Top,
             Margin=listMode?new Thickness(0,tagged?34:0,101,0):new Thickness(34,17,0,0)};
+        if(n.date==Iso(DateTime.Today)&&!n.done){
+            time.Text=tagged||String.IsNullOrEmpty(n.bookId)?"Σήμερα":BookName(n.bookId)+"  ·  Σήμερα";
+            time.Foreground=Ink("#86E3CD");time.FontWeight=FontWeights.SemiBold;
+        }
         var dot=new Border{CornerRadius=new CornerRadius(6),Background=accent,HorizontalAlignment=HorizontalAlignment.Left,
             VerticalAlignment=listMode?VerticalAlignment.Center:VerticalAlignment.Top,Width=listMode?4:9,Height=listMode?39:9,
             Margin=listMode?new Thickness(9,0,0,0):new Thickness(17,21,0,0)};
@@ -553,7 +606,8 @@ sealed partial class Planner {
             Margin=listMode?new Thickness(0,0,53,0):new Thickness(0,8,10,0),
             Foreground=n.pin?accent:Ink("#98A3BF"),Background=n.pin?Ink("#20"+tint):Brushes.Transparent};
         pin.Click+=async(s,e)=>await Toggle(row,true);grid.Children.Add(pin);
-        var check=new Button{Content=listMode?Icon("check",20):Caption("check",n.done?"Ολοκληρώθηκε":"Ολοκλήρωση",17),
+        var check=new Button{Content=listMode?Icon(n.done?"undo":"check",20):Caption(n.done?"undo":"check",n.done?"Επαναφορά":"Ολοκλήρωση",17),
+            Background=Ink(n.done?"#1927DEAC":"#0EFFFFFF"),
             VerticalAlignment=listMode?VerticalAlignment.Center:VerticalAlignment.Bottom,
             HorizontalAlignment=listMode?HorizontalAlignment.Right:HorizontalAlignment.Left,Height=32,FontSize=12,
             Padding=new Thickness(7,0,7,0),Margin=listMode?new Thickness(0,0,11,0):new Thickness(10,0,0,9),
@@ -578,7 +632,7 @@ sealed partial class Planner {
         SetOptions(row);editColor=n.color;Palette(true);changed=false;
         Show("Delete",row!=null);Alert("EditError","");Show("Overlay",true);
         Get<Grid>("Dashboard").IsEnabled=false;
-        Fade(Get<Grid>("Overlay"));
+        Enter(Get<Grid>("Overlay"));
         Input("Subject").Focus();Input("Subject").CaretIndex=Input("Subject").Text.Length;
     }
     Action confirmed;
@@ -587,7 +641,7 @@ sealed partial class Planner {
         confirmed=yes;Label("Question").Text=title;Label("Explain").Text=detail;
         Btn("Accept").Content=action;Btn("Reject").Content=action=="Διαγραφή"?"Ακύρωση":"Συνέχεια επεξεργασίας";
         Get<Grid>("Overlay").IsEnabled=Get<Grid>("Form").IsEnabled=false;
-        Show("Confirm",true);Fade(Get<Grid>("Confirm"));Btn("Reject").Focus();
+        Show("Confirm",true);Enter(Get<Grid>("Confirm"));Btn("Reject").Focus();
     }
     void Resolve(bool ok){
         var action=confirmed;confirmed=null;Show("Confirm",false);
@@ -657,7 +711,18 @@ sealed partial class Planner {
         }finally{busy=false;Get<Grid>("Overlay").IsEnabled=true;}
         if(edit){changed=false;CloseEdit();}
         if(tab==1&&value!=null&&!String.IsNullOrEmpty(value.date))day=ParseDate(value.date);
-        if(tab==0&&old==null&&bookFilter==null)Reset();else Render(false);
+        if(tab==0&&old==null&&value!=null){
+            section=value.done?3:0;filter=-1;
+            if(bookFilter!=null&&value.bookId!=bookFilter)bookFilter=null;
+            Input("Search").Clear();Render();
+        }else Render(false);
+        if(tab==0&&value!=null&&(old==null||old.value.done!=value.done)){
+            if(value.done||old!=null){
+                Status(value.done?"Μεταφέρθηκε στο Αρχείο":"Επέστρεψε στις ενεργές","#83E7CC");
+                Fade(Label("Status"));
+            }
+            Transition();
+        }
     }
     async void UpdateApp(){
         if(busy||updating||Visible("Overlay"))return;

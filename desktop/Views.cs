@@ -70,7 +70,7 @@ sealed partial class Planner {
         dateMonth=new DateTime(start.Year,start.Month,1);
         Label("DateSummary").Text=value.HasValue?value.Value.ToString("dddd d MMM yyyy",Greek):"Χωρίς ημερομηνία";
         Show("DateClear",optional&&value.HasValue);
-        Show("DateLayer",true);DrawDates();Fade(Get<Grid>("DateLayer"));
+        Show("DateLayer",true);DrawDates();Enter(Get<Grid>("DateLayer"));
     }
     void CloseDate(){
         Show("DateLayer",false);applyDate=null;
@@ -145,12 +145,12 @@ sealed partial class Planner {
     static void Right(DockPanel p,UIElement b){DockPanel.SetDock(b,Dock.Right);p.Children.Add(b);}
     static StackPanel Box(Panel p){
         var x=new StackPanel();
-        p.Children.Add(new Border{CornerRadius=new CornerRadius(16),Background=Ink("#191F33"),BorderBrush=Ink("#2D3651"),
+        p.Children.Add(new Border{CornerRadius=new CornerRadius(17),Background=new LinearGradientBrush(Ink("#202A45").Color,Ink("#151C30").Color,28),BorderBrush=Ink("#34405F"),
             BorderThickness=new Thickness(1),Padding=new Thickness(15,10,15,12),Margin=new Thickness(0,5,0,6),Child=x});
         return x;
     }
     void Go(int index){
-        tab=index;bookFilter=null;section=0;filter=-1;Input("Search").Clear();Render();Fade(Get<StackPanel>("Page"));
+        tab=index;bookFilter=null;section=0;filter=-1;Input("Search").Clear();Render();Transition();
     }
     HashSet<string> hidden=new HashSet<string>();
     string SidebarPath(){
@@ -193,13 +193,12 @@ sealed partial class Planner {
         left.Children.Add(Txt("Ενότητες",14,"#9DBBFF"));
         foreach(int i in new[]{1,0,4,2,3})Option(left,"tab"+i,tabs[i]);
         right.Children.Add(Txt("Φίλτρα σημειώσεων",14,"#9DBBFF"));
-        for(int i=0;i<4;i++)Option(right,"filter"+i,i==0?"Όλες":Sections[i]);
+        for(int i=0;i<4;i++)Option(right,"filter"+i,Sections[i]);
         Option(right,"colors","Χρώματα");Option(left,"export","Εξαγωγή");
         if(!Enabled("calendar")||!Enabled("food"))box.Children.Add(Txt("Οι ενότητες που έχεις απενεργοποιήσει στον λογαριασμό παραμένουν κρυφές.",12,"#FFCB79"));
     }
     void RenderTabs(){
         if(!Available(tab)&&!(tab==0&&bookFilter!=null))tab=new[]{0,1,4,2,3,5}.First(Available);
-        if(hidden.Contains("filter"+section))section=0;
         if(hidden.Contains("colors"))filter=-1;
         Show("ColorGroup",!hidden.Contains("colors"));Show("Export",!hidden.Contains("export"));
         var nav=Get<StackPanel>("Tabs");nav.Children.Clear();
@@ -208,14 +207,14 @@ sealed partial class Planner {
             int k=i;
             var b=Act("",()=>Go(k));b.Content=Caption(icons[i],tabs[i],17);
             b.HorizontalContentAlignment=HorizontalAlignment.Left;
-            if(tab==i){b.Background=Ink("#303A65");b.Foreground=Ink("#CED7FF");}
+            if(tab==i){b.Background=new LinearGradientBrush(Ink("#374E84").Color,Ink("#302C59").Color,0);b.Foreground=Brushes.White;b.BorderBrush=Ink("#455484");}
             nav.Children.Add(b);
         }
         Show("NotesHeader",tab==0);Show("NoteFilters",tab==0);Show("Details",tab!=0);
         Btn("Create").Content=Caption(tab==5?"settings":"plus",actions[tab],18);
         Btn("Create").ToolTip=actions[tab]+" (Ctrl+N)";Btn("Create").IsEnabled=loaded;
         Btn("Export").IsEnabled=loaded;Btn("Export").ToolTip="Εξαγωγή σημειώσεων";
-        Label("Hint").Text="Αναζήτηση · "+tabs[tab];
+        Label("Hint").Text="Αναζήτηση · "+(tab==0&&section==3?"Αρχείο":tabs[tab]);
         Input("Search").IsEnabled=tab!=5;
     }
     void CreateItem(){
@@ -229,7 +228,10 @@ sealed partial class Planner {
         b.IsEnabled=step<0?day.Year>1||day.Month>1:day.Year<9999||day.Month<12;
         return b;
     }
-    void SelectDay(DateTime d){day=d;Render(false);}
+    void SelectDay(DateTime d){day=d;Render(false);Fade(Get<StackPanel>("Page"));}
+    void OpenNotebook(string id,int target){
+        tab=0;bookFilter=id;section=target;filter=-1;Input("Search").Clear();Render();Transition();
+    }
     void DrawPage(bool top){
         var page=Get<StackPanel>("Page");page.Children.Clear();
         if(top)Get<ScrollViewer>("Details").ScrollToTop();
@@ -266,10 +268,23 @@ sealed partial class Planner {
                 if(!Matches(BookName(key)))continue;
                 var box=Box(page);var line=new DockPanel();box.Children.Add(line);
                 if(key!="")Right(line,Act("Επεξεργασία",()=>OpenForm("book",all["book:"+key])));
-                var open=Act(BookName(key)+"    ·    "+rows.Count(r=>r.value.bookId==key),()=>{
-                    tab=0;section=0;filter=-1;bookFilter=key;Input("Search").Clear();Render();
-                });open.Foreground=Ink(ColorsHex[key==""?2:books[key]]);open.HorizontalContentAlignment=HorizontalAlignment.Left;
+                var members=rows.Where(r=>(r.value.bookId??"")==key).ToList();
+                int done=members.Count(r=>r.value.done);
+                var archived=Act("Αρχείο  "+done,()=>OpenNotebook(key,3));
+                archived.Foreground=Ink("#89E7CD");archived.Background=Ink("#163FC7AE");Right(line,archived);
+                var count=Txt((members.Count-done)+" ενεργές",13,"#BBCFFF");count.Margin=new Thickness(10,0,14,0);Right(line,count);
+                var open=Act("",()=>OpenNotebook(key,0));open.Foreground=Ink(ColorsHex[key==""?2:books[key]]);
+                var title=Txt(BookName(key),16,ColorsHex[key==""?2:books[key]]);
+                title.TextWrapping=TextWrapping.NoWrap;title.TextTrimming=TextTrimming.CharacterEllipsis;
+                open.Content=title;open.ToolTip=BookName(key);open.HorizontalContentAlignment=HorizontalAlignment.Stretch;
                 line.Children.Add(open);
+                if(members.Count>0){
+                    var progress=new Grid{Height=4,Margin=new Thickness(10,8,7,3)};
+                    progress.Children.Add(new Border{Background=Ink("#35405F"),CornerRadius=new CornerRadius(2)});
+                    var fill=new Border{Background=Ink("#72DFBF"),CornerRadius=new CornerRadius(2)};
+                    fill.RenderTransform=new ScaleTransform((double)done/members.Count,1);
+                    progress.Children.Add(fill);progress.ToolTip=done+" / "+members.Count+" ολοκληρωμένες";box.Children.Add(progress);
+                }
             }
         }else{
             foreach(var c in Records("recipe").OrderByDescending(x=>Convert.ToInt64(x.value["updated"]))){
@@ -289,7 +304,7 @@ sealed partial class Planner {
     void CalendarView(Panel page){
         var box=Box(page);
         string month=Iso(day).Substring(0,7);
-        var events=rows.Where(r=>r.value.date!=null&&r.value.date.StartsWith(month)&&Matches(r.value.client+" "+r.value.note)).ToList();
+        var events=rows.Where(r=>r.value.date!=null&&r.value.date.StartsWith(month)&&Matches(r.value.client+" "+r.value.note+" "+BookName(r.value.bookId??""))).ToList();
         var dates=new HashSet<string>(Records("food").Select(c=>S(c.value,"date")));
         var sweets=new HashSet<string>(Records("sweet").Where(c=>Yes(c.value,"ate")).Select(c=>S(c.value,"id")));
         var grid=new UniformGrid{Columns=7};box.Children.Add(grid);
@@ -356,16 +371,18 @@ sealed partial class Planner {
             .OrderBy(x=>x.value.done).ThenByDescending(x=>x.value.pin).ThenByDescending(x=>x.value.updated).ToList();
         var line=new DockPanel();page.Children.Add(line);
         var add=Act("",()=>Edit(null));add.Content=Caption("plus","Νέο συμβάν",16);add.Background=Ink("#343D72");Right(line,add);
-        line.Children.Add(Txt("Συμβάντα   ·   "+items.Count,15,"#B1BDDC"));
+        int completed=items.Count(x=>x.value.done);
+        line.Children.Add(Txt("Ενεργά συμβάντα   ·   "+(items.Count-completed),15,"#B1BDDC"));
+        var history=new StackPanel{Visibility=Visibility.Collapsed};
         if(items.Count==0)Box(page).Children.Add(Txt("Δεν υπάρχουν συμβάντα για αυτή τη μέρα.",14,"#99A8C6"));
         foreach(var entry in items){
             var n=entry.value;
             var hex=n.done?"#76E3C5":ColorsHex[n.color];
             var row=new DockPanel();
-            page.Children.Add(new Border{Child=row,Margin=new Thickness(0,5,0,4),Padding=new Thickness(12,9,14,9),
+            (n.done?history:page).Children.Add(new Border{Child=row,Margin=new Thickness(0,5,0,4),Padding=new Thickness(12,9,14,9),
                 BorderBrush=Ink("#42"+hex.Substring(1)),BorderThickness=new Thickness(1),CornerRadius=new CornerRadius(15),
                 Background=new LinearGradientBrush(Ink("#29"+hex.Substring(1)).Color,Ink("#191F33").Color,0)});
-            var check=Act("",()=>{});check.Content=Icon(n.done?"tick":"check",21);check.Foreground=Ink(hex);
+            var check=Act("",()=>{});check.Content=Icon(n.done?"undo":"check",21);check.Foreground=Ink(hex);
             check.ToolTip=n.done?"Επαναφορά":"Ολοκλήρωση";check.VerticalAlignment=VerticalAlignment.Center;
             check.Click+=async(s,e)=>await Toggle(entry,false);row.Children.Add(check);
             var meta=new StackPanel{VerticalAlignment=VerticalAlignment.Center};
@@ -384,6 +401,17 @@ sealed partial class Planner {
                 var desc=Txt(preview,14,"#B9C4DE");desc.MaxHeight=40;desc.TextTrimming=TextTrimming.CharacterEllipsis;body.Children.Add(desc);
             }
             edit.Height=Double.NaN;edit.Content=body;edit.HorizontalContentAlignment=HorizontalAlignment.Stretch;row.Children.Add(edit);
+        }
+        if(completed>0){
+            var toggle=Act("",()=>{
+                bool expand=history.Visibility!=Visibility.Visible;
+                history.Visibility=expand?Visibility.Visible:Visibility.Collapsed;
+                if(expand)Enter(history);
+            });
+            toggle.Content=Caption("check","Ολοκληρωμένα  ·  "+completed+"    ▾",16);
+            toggle.Foreground=Ink("#89E7CD");toggle.HorizontalAlignment=HorizontalAlignment.Left;
+            toggle.Click+=(s,e)=>toggle.Content=Caption("check","Ολοκληρωμένα  ·  "+completed+(history.Visibility==Visibility.Visible?"    ▴":"    ▾"),16);
+            page.Children.Add(toggle);page.Children.Add(history);
         }
     }
     static Image Photo(string url){
@@ -516,7 +544,7 @@ sealed partial class Planner {
             line.Children.Add(Act("Αφαίρεση",()=>{preview.Source=null;photo="";changed=true;}));Fields.Children.Add(line);
         }
         Show("RemoveRecord",d!=null&&kind!="pref");Show("Form",true);Get<Grid>("Dashboard").IsEnabled=false;
-        changed=false;Get<ScrollViewer>("FormScroll").ScrollToTop();Fade(Fields);fields.Values.First().Focus();
+        changed=false;Get<ScrollViewer>("FormScroll").ScrollToTop();Enter(Fields);fields.Values.First().Focus();
     }
     void CancelForm(){if(busy)return;if(changed)AskDiscard(CloseForm);else CloseForm();}
     void CloseForm(){
