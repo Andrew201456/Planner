@@ -99,6 +99,27 @@ sealed partial class Planner {
             if(button!=null&&leap.Equals(button.Tag)){press(button);break;}
         }
         if(p.eventDate!=leap||!p.changed)throw new Exception("Leap day");
+        p.SetEventDate(DateTime.Today.AddDays(2));
+        p.Input("EventTime").Text="0015";p.Get<CheckBox>("Remind").IsChecked=true;p.PreviewAlarm();
+        var timed=new Note{date=Iso(p.eventDate.Value),client="Timed",note="Test"};
+        if(!p.ReadSchedule(timed)||timed.eventTime!="00:15"||!timed.remind)throw new Exception("Time editor");
+        p.Snap("timed",830,560);
+        DateTime start;
+        if(!StartUtc(timed.date,timed.eventTime,out start)||Due(timed,start.AddMinutes(-31))||
+            !Due(timed,start.AddMinutes(-30))||!Due(timed,start.AddSeconds(-1))||Due(timed,start))
+            throw new Exception("Reminder window");
+        timed.done=true;if(Due(timed,start.AddMinutes(-30)))throw new Exception("Completed alarm");
+        timed.done=false;timed.remind=false;if(Due(timed,start.AddMinutes(-30)))throw new Exception("Opt-out");
+        timed.remind=true;
+        var payload=Payload(null,timed,"timed",NowMs(),"");
+        var saved=FromCloud(new Cloud{key="note:timed",value=payload},p.books);
+        var toggled=Payload(saved,new Note{client="Timed",note="Test",pin=true},"timed",NowMs(),"");
+        if(!saved.value.remind||saved.value.eventTime!="00:15"||!Yes(toggled,"remind30")||
+            S(toggled,"eventTime")!="00:15")throw new Exception("Lost schedule");
+        p.Input("EventTime").Text="24:60";
+        if(p.ReadSchedule(timed))throw new Exception("Invalid time");
+        press(p.Btn("ClearTime"));
+        if(!p.ReadSchedule(timed)||timed.remind||timed.eventTime!="")throw new Exception("Clear time");
         p.changed=false;p.CloseEdit();
         p.Go(2);p.OpenForm("food",null);((TextBox)p.fields["name"]).Text="Test";
         press((Button)p.fields["date"]);press(p.Btn("DateToday"));

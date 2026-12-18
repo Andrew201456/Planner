@@ -36,8 +36,9 @@ console.log("PASS");
 
 const version=n=>String(1800000000000+n).padStart(16,"0")+"-"+crypto.randomUUID();
 const key="note:sync";
-const value={id:"sync",title:"Λίστα",kind:"list",text:"",items:[{label:"Α",done:true}],bookId:"personal",date:"2026-12-17",completed:false,updated:1800000000000,desktopPin:true,desktopColor:3};
+const value={id:"sync",title:"Λίστα",kind:"list",text:"",items:[{label:"Α",done:true}],bookId:"personal",date:"2026-12-17",completed:false,updated:1800000000000,desktopPin:true,desktopColor:3,eventTime:"00:15",remind30:true};
 const created=await call("planner",{key,value,base:null,version:version(1)});
+assert.equal(created.value.eventTime,"00:15");assert.equal(created.value.remind30,true);
 assert.deepEqual((await call("planner?after=")).records,[created]);
 const edited=await call("planner",{key,value:{...value,title:"Web"},base:created.version,version:version(2)});
 assert.equal(edited.value.title,"Web");

@@ -40,6 +40,17 @@ sealed partial class Planner {
         Paths["recipe"]="M6 14 C0 12 2 5 7 6 C9 1 15 1 17 6 C22 5 24 12 18 14 V21 H6 Z M6 17 H18";
         Paths["books"]="M4 4 H8 V20 H4 Z M11 4 V20 M14 5 L18 4 L21 19 L17 20 Z";
         Paths["settings"]="M3 7 H6 M10 7 H21 M3 17 H14 M18 17 H21 M6 7 A2 2 0 1 1 10 7 A2 2 0 1 1 6 7 M14 17 A2 2 0 1 1 18 17 A2 2 0 1 1 14 17";
+        Get<ContentControl>("TimeIcon").Content=Icon("clock",16);
+        Input("EventTime").TextChanged+=(s,e)=>{changed=true;PreviewAlarm();};
+        Input("EventTime").LostKeyboardFocus+=(s,e)=>{
+            string time=ClockText(Input("EventTime").Text);
+            if(time!="")Input("EventTime").Text=time;
+        };
+        Click("ClearTime",()=>{Input("EventTime").Clear();Get<CheckBox>("Remind").IsChecked=false;PreviewAlarm();});
+        Get<CheckBox>("Remind").Click+=(s,e)=>{
+            changed=true;PreviewAlarm();
+            if(Get<CheckBox>("Remind").IsChecked==true&&ClockText(Input("EventTime").Text)=="")Input("EventTime").Focus();
+        };
         Click("Reject",()=>Resolve(false));Click("Accept",()=>Resolve(true));
         Paths["prev"]="M15 5 L8 12 L15 19";
         Paths["next"]="M9 5 L16 12 L9 19";
@@ -118,11 +129,14 @@ sealed partial class Planner {
         var d=eventDate;
         Btn("PickDate").Content=Caption("calendar",d.HasValue?d.Value.ToString("dd MMM yyyy",Greek):"Χωρίς ημερομηνία",15);
         Show("NoDate",d.HasValue&&OptionalDate());
+        Show("TimeOptions",d.HasValue&&Visible("EventOptions"));PreviewAlarm();
     }
     void SetOptions(Row r){
         Show("EventOptions",r==null||r.source!=null);
         if(r==null)eventDate=tab==1?day:DateTime.Today;
         else eventDate=String.IsNullOrEmpty(r.value.date)?(DateTime?)null:ParseDate(r.value.date);
+        Input("EventTime").Text=r==null?"":r.value.eventTime??"";
+        Get<CheckBox>("Remind").IsChecked=r!=null&&r.value.remind;
         DateCaption();var combo=Get<ComboBox>("Notebook");
         string id=r!=null?r.value.bookId??"":bookFilter??(books.ContainsKey("personal")?"personal":"");
         combo.ItemsSource=null;combo.DisplayMemberPath="Value";combo.SelectedValuePath="Key";
@@ -338,7 +352,7 @@ sealed partial class Planner {
         pending.Click+=(s,e)=>{
             detail.Children.Clear();detail.Visibility=Visibility.Visible;
             foreach(var r in events.Where(x=>!x.value.done).OrderBy(x=>x.value.date)){
-                var entry=r;detail.Children.Add(Act(entry.value.date.Substring(8)+"   "+Title(entry),()=>SelectDay(ParseDate(entry.value.date))));
+                var entry=r;detail.Children.Add(Act(entry.value.date.Substring(8)+"   "+entry.value.eventTime+"   "+Title(entry),()=>SelectDay(ParseDate(entry.value.date))));
             }
             if(detail.Children.Count==0)detail.Children.Add(Txt("Δεν υπάρχουν εκκρεμή συμβάντα."));
         };
@@ -368,7 +382,7 @@ sealed partial class Planner {
     }
     void Events(Panel page){
         var items=rows.Where(x=>x.value.date==Iso(day)&&Matches(x.value.client+" "+x.value.note+" "+BookName(x.value.bookId??"")))
-            .OrderBy(x=>x.value.done).ThenByDescending(x=>x.value.pin).ThenByDescending(x=>x.value.updated).ToList();
+            .OrderBy(x=>x.value.done).ThenBy(x=>String.IsNullOrEmpty(x.value.eventTime)?"99:99":x.value.eventTime,StringComparer.Ordinal).ThenByDescending(x=>x.value.pin).ThenByDescending(x=>x.value.updated).ToList();
         var line=new DockPanel();page.Children.Add(line);
         var add=Act("",()=>Edit(null));add.Content=Caption("plus","Νέο συμβάν",16);add.Background=Ink("#343D72");Right(line,add);
         int completed=items.Count(x=>x.value.done);
@@ -386,8 +400,11 @@ sealed partial class Planner {
             check.ToolTip=n.done?"Επαναφορά":"Ολοκλήρωση";check.VerticalAlignment=VerticalAlignment.Center;
             check.Click+=async(s,e)=>await Toggle(entry,false);row.Children.Add(check);
             var meta=new StackPanel{VerticalAlignment=VerticalAlignment.Center};
+            if(!String.IsNullOrEmpty(n.eventTime)){
+                var when=Txt(n.eventTime,17,"#C5D6FF");when.HorizontalAlignment=HorizontalAlignment.Right;meta.Children.Add(when);
+            }
             if(!String.IsNullOrEmpty(n.bookId))meta.Children.Add(BookTag(n));
-            var state=Txt(n.done?"Ολοκληρώθηκε":"Σε εκκρεμότητα",12,hex);state.HorizontalAlignment=HorizontalAlignment.Right;meta.Children.Add(state);
+            var state=Txt(n.done?"Ολοκληρώθηκε":n.remind?"Υπενθύμιση 30′":"Σε εκκρεμότητα",12,hex);state.HorizontalAlignment=HorizontalAlignment.Right;meta.Children.Add(state);
             Right(row,meta);
             var edit=Act("",()=>Edit(entry));var body=new StackPanel();
             var heading=new DockPanel();

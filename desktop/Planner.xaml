@@ -325,7 +325,7 @@
         <Button Name="LoginUpdate" HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="0,0,0,9" FontSize="12" Foreground="#9EABC9"/>
       </Grid>
       <Grid Name="Overlay" Background="#BC070A14" Visibility="Collapsed" KeyboardNavigation.TabNavigation="Cycle">
-        <Border Style="{StaticResource pane}" Width="638" Padding="26,21" Margin="0,40,0,16" MaxHeight="600" VerticalAlignment="Stretch">
+        <Border Style="{StaticResource pane}" Width="638" Padding="26,21" Margin="0,40,0,16" MaxHeight="650" VerticalAlignment="Stretch">
           <Grid>
             <Grid.RowDefinitions>
               <RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/>
@@ -395,6 +395,21 @@
                 </Grid>
               </StackPanel>
             </Grid>
+            <DockPanel Name="TimeOptions" Margin="0,0,0,11" Height="36">
+              <Border Style="{StaticResource frame}" Height="36" Width="123" Background="#11172A" Padding="10,0">
+                <DockPanel>
+                  <ContentControl Name="TimeIcon" Foreground="#A9BCFF" VerticalAlignment="Center"/>
+                  <Button Name="ClearTime" DockPanel.Dock="Right" Content="×" ToolTip="Αφαίρεση ώρας" Width="22" Height="27" Padding="0"/>
+                  <Grid Margin="7,0,0,0">
+                    <TextBlock Name="TimeHint" Text="Ώρα" VerticalAlignment="Center" IsHitTestVisible="False" Foreground="#A7B5D6"/>
+                    <TextBox Name="EventTime" MaxLength="5" FontSize="14" AutomationProperties.Name="Ώρα συμβάντος" ToolTip="24ωρη ώρα, π.χ. 14:30 ή 1430"/>
+                  </Grid>
+                </DockPanel>
+              </Border>
+              <CheckBox Name="Remind" Content="Υπενθύμιση 30′ πριν" FontSize="13" VerticalAlignment="Center" Margin="17,0,12,0"
+                        ToolTip="Ειδοποίηση Windows. Με το Χ το Planner μένει δίπλα στο ρολόι όσο υπάρχουν υπενθυμίσεις."/>
+              <TextBlock Name="AlarmPreview" TextTrimming="CharacterEllipsis" Foreground="#92DCCF" VerticalAlignment="Center" FontSize="12"/>
+            </DockPanel>
             </StackPanel>
             <Border Grid.Row="2" Style="{StaticResource frame}" Height="Auto" Padding="14">
               <Grid>
