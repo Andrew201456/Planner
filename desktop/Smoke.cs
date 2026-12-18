@@ -78,6 +78,10 @@ sealed partial class Planner {
         if(!p.Visible("Confirm"))throw new Exception("No dialog");
         p.Resolve(false);if(p.Input("Subject").Text!="Checkout")throw new Exception("Lost draft");
         p.CloseEdit();p.Resolve(true);if(p.Visible("Overlay"))throw new Exception("Discard");
+        p.hidden.Add("calendarFood");p.Go(1);
+        if(p.ShowMeals())throw new Exception("Calendar privacy");
+        p.Snap("workCalendar",830,560);p.Go(2);
+        if(!p.ShowMeals())throw new Exception("Meal tab unavailable");
         p.window.Close();
     }
 }

@@ -20,7 +20,7 @@ using Microsoft.Win32;
 using System.Web.Script.Serialization;
 using System.Collections.Generic;
 using System.Threading.Tasks;
-[assembly:System.Reflection.AssemblyVersion("1.3.2.0")]
+[assembly:System.Reflection.AssemblyVersion("1.3.3.0")]
 class Note {
  public string client,note,date,bookId;public bool[] checks;
  public bool done,pin;
@@ -139,6 +139,8 @@ sealed partial class Planner {
         Get<ContentControl>("UserIcon").Content=Icon("user",20);
         Get<ContentControl>("KeyIcon").Content=Icon("lock",20);
         Btn("ResetSearch").Content=Icon("close",16);
+        Get<ContentControl>("NoteGlyph").Content=Icon("notes",19);
+        Btn("Save").Content=Caption("tick","Αποθήκευση",16);
         Btn("CloseEdit").Content=Icon("close",18);
         Btn("Create").Content=Caption("plus","Νέα σημείωση",21);
         Btn("Create").ToolTip="Νέα σημείωση (Ctrl+N)";
@@ -418,6 +420,7 @@ sealed partial class Planner {
         Palette(false);
     }
     void Palette(bool editor){
+        if(editor)Get<Border>("NoteAccent").Background=Ink(ColorsHex[editColor]);
         var panel=Get<StackPanel>(editor?"EditColors":"Palette");
         panel.Children.Clear();
         for(int i=0;i<ColorNames.Length;i++){
@@ -514,16 +517,20 @@ sealed partial class Planner {
         if(!String.IsNullOrEmpty(n.date))date=ParseDate(n.date).ToString("dd MMM yyyy",Greek);
         var title=new TextBlock{ToolTip=n.client,Text=String.IsNullOrWhiteSpace(n.client)?"Χωρίς τίτλο":n.client,TextTrimming=TextTrimming.CharacterEllipsis,FontSize=listMode?17:19,
             FontWeight=FontWeights.SemiBold,Foreground=Ink(n.done?"#B7BFD6":"#F9FAFF"),
-            VerticalAlignment=VerticalAlignment.Top,Margin=listMode?new Thickness(24,16,212,0):new Thickness(17,48,17,0)};
+            VerticalAlignment=VerticalAlignment.Top,Margin=listMode?new Thickness(24,16,244,0):new Thickness(17,48,17,0)};
         if(n.done)title.TextDecorations=TextDecorations.Strikethrough;
         var body=new TextBlock{Text=Checklist(row)?ListText(row):n.note,TextWrapping=listMode?TextWrapping.NoWrap:TextWrapping.Wrap,FontSize=14,
             LineHeight=21,TextTrimming=TextTrimming.CharacterEllipsis,Foreground=Ink("#C1C9DE"),
-            Margin=listMode?new Thickness(24,45,212,0):new Thickness(17,83,17,46)};
+            Margin=listMode?new Thickness(24,45,244,0):new Thickness(17,83,17,46)};
         string stamp=String.IsNullOrEmpty(n.bookId)?date:BookName(n.bookId)+"  ·  "+date;
-        var time=new TextBlock{Text=row.source==null?"EXE · "+date:stamp,ToolTip=stamp,MaxWidth=listMode?104:155,TextTrimming=TextTrimming.CharacterEllipsis,Foreground=Ink("#AEB9D2"),FontSize=12,
+        bool tagged=listMode&&!String.IsNullOrEmpty(n.bookId);
+        if(tagged){
+            var tag=BookTag(n);tag.VerticalAlignment=VerticalAlignment.Top;tag.Margin=new Thickness(0,16,101,0);content.Children.Add(tag);
+        }
+        var time=new TextBlock{Text=row.source==null?"EXE · "+date:tagged?date:stamp,ToolTip=stamp,MaxWidth=listMode?132:155,TextTrimming=TextTrimming.CharacterEllipsis,Foreground=Ink("#AEB9D2"),FontSize=12,
             HorizontalAlignment=listMode?HorizontalAlignment.Right:HorizontalAlignment.Left,
             VerticalAlignment=listMode?VerticalAlignment.Center:VerticalAlignment.Top,
-            Margin=listMode?new Thickness(0,0,101,0):new Thickness(34,17,0,0)};
+            Margin=listMode?new Thickness(0,tagged?34:0,101,0):new Thickness(34,17,0,0)};
         var dot=new Border{CornerRadius=new CornerRadius(6),Background=accent,HorizontalAlignment=HorizontalAlignment.Left,
             VerticalAlignment=listMode?VerticalAlignment.Center:VerticalAlignment.Top,Width=listMode?4:9,Height=listMode?39:9,
             Margin=listMode?new Thickness(9,0,0,0):new Thickness(17,21,0,0)};

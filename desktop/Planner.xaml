@@ -306,21 +306,30 @@
         <Button Name="LoginUpdate" HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="0,0,0,9" FontSize="12" Foreground="#9EABC9"/>
       </Grid>
       <Grid Name="Overlay" Background="#BC070A14" Visibility="Collapsed" KeyboardNavigation.TabNavigation="Cycle">
-        <Border Style="{StaticResource pane}" Width="584" Margin="0,36,0,20" MaxHeight="568" VerticalAlignment="Stretch">
+        <Border Style="{StaticResource pane}" Width="638" Padding="26,21" Margin="0,40,0,16" MaxHeight="600" VerticalAlignment="Stretch">
           <Grid>
             <Grid.RowDefinitions>
               <RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/>
               <RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/>
             </Grid.RowDefinitions>
             <Grid>
-              <TextBlock Name="EditTitle" FontSize="15" VerticalAlignment="Center" Foreground="#BEC7E1" FontWeight="SemiBold"/>
+              <Border Name="NoteAccent" HorizontalAlignment="Left" Width="36" Height="36" CornerRadius="11" Background="#B29AFC">
+                <ContentControl Name="NoteGlyph" HorizontalAlignment="Center" VerticalAlignment="Center" Foreground="#151932"/>
+              </Border>
+              <TextBlock Name="EditTitle" Margin="48,0,40,0" FontSize="19" VerticalAlignment="Center" Foreground="#F2F4FF" FontWeight="SemiBold"/>
               <Button Name="CloseEdit" Width="34" Height="32" Padding="0" HorizontalAlignment="Right" ToolTip="Κλείσιμο (Esc)"/>
             </Grid>
             <StackPanel Grid.Row="1">
-            <Grid Name="EventOptions" Margin="0,9,0,10">
-              <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="14"/><ColumnDefinition Width="192"/></Grid.ColumnDefinitions>
+            <Border Style="{StaticResource frame}" Height="48" Margin="0,16,0,12" Background="#12182B">
+              <Grid>
+                <TextBlock Name="TitleHint" Foreground="#8999BC" FontSize="18" Margin="2,0" VerticalAlignment="Center" Text="Τίτλος σημείωσης" IsHitTestVisible="False"/>
+                <TextBox Name="Subject" MaxLength="200" FontSize="18" FontWeight="SemiBold" Height="40" AutomationProperties.Name="Τίτλος"/>
+              </Grid>
+            </Border>
+            <Grid Name="EventOptions" Margin="0,0,0,14">
+              <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="14"/><ColumnDefinition Width="221"/></Grid.ColumnDefinitions>
               <StackPanel>
-                <TextBlock Text="Τετράδιο" Foreground="#C3CCEE" FontWeight="SemiBold" Margin="2,0,0,5"/>
+                <TextBlock Text="Τετράδιο" FontSize="12" Foreground="#AAB8DA" FontWeight="SemiBold" Margin="2,0,0,5"/>
                 <ComboBox Name="Notebook" Height="38" AutomationProperties.Name="Τετράδιο" Foreground="#E3E9FF" MaxDropDownHeight="200">
                   <ComboBox.ItemContainerStyle>
                     <Style TargetType="ComboBoxItem">
@@ -360,38 +369,35 @@
                 </ComboBox>
               </StackPanel>
               <StackPanel Grid.Column="2">
-                <TextBlock Text="Ημερομηνία" Foreground="#C3CCEE" FontWeight="SemiBold" Margin="2,0,0,5"/>
+                <TextBlock Text="Ημερομηνία" FontSize="12" Foreground="#AAB8DA" FontWeight="SemiBold" Margin="2,0,0,5"/>
                 <Grid>
                   <DatePicker Name="EventDay" Language="el-GR" Opacity="0" IsTabStop="False" IsHitTestVisible="False"/>
-                  <Button Name="PickDate" HorizontalContentAlignment="Left" Background="#11172A" BorderBrush="#384461" FontSize="12" Padding="10,0"/>
+                  <Button Name="PickDate" HorizontalContentAlignment="Left" Background="#11172A" BorderBrush="#384461" FontSize="13" Padding="12,0"/>
                   <Button Name="NoDate" Content="×" ToolTip="Αφαίρεση ημερομηνίας" HorizontalAlignment="Right" Width="30" Padding="0" FontSize="17"/>
                 </Grid>
               </StackPanel>
             </Grid>
-            <Grid Margin="0,0,0,10">
-              <TextBlock Name="TitleHint" Foreground="#818DAF" FontSize="23" FontWeight="SemiBold" Margin="2,0" VerticalAlignment="Center" Text="Τίτλος" IsHitTestVisible="False"/>
-              <TextBox Name="Subject" MaxLength="200" FontSize="23" FontWeight="SemiBold" Height="40" AutomationProperties.Name="Τίτλος"/>
-            </Grid></StackPanel>
+            </StackPanel>
             <Border Grid.Row="2" Style="{StaticResource frame}" Height="Auto" Padding="14">
               <Grid>
                 <TextBlock Name="BodyHint" Text="Γράψε τη σημείωσή σου…" IsHitTestVisible="False" FontSize="16" Foreground="#818DAF" Margin="2,0"/>
                 <TextBox Name="Body" TextWrapping="Wrap" AcceptsReturn="True" MaxLength="20000" VerticalContentAlignment="Top" VerticalScrollBarVisibility="Auto" FontSize="16" AutomationProperties.Name="Σημείωση"/>
               </Grid>
             </Border>
-            <StackPanel Grid.Row="3">
-            <DockPanel Margin="0,10,0,10">
-              <TextBlock Text="Χρώμα" Foreground="#ABB7D6" VerticalAlignment="Center" Margin="0,0,12,0"/>
-              <StackPanel Name="EditColors" Orientation="Horizontal"/>
-            </DockPanel></StackPanel>
-            <StackPanel Orientation="Horizontal" Grid.Row="4">
-              <CheckBox Name="Pin" Content="Καρφίτσωμα" Margin="0,0,26,0"/>
-              <CheckBox Name="Done" Content="Ολοκληρώθηκε"/>
-            </StackPanel>
+            <Border Grid.Row="3" Margin="0,12,0,0" Background="#20273D" CornerRadius="12" Padding="10,7">
+              <DockPanel>
+                <StackPanel Name="EditColors" Orientation="Horizontal"/>
+                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+                  <CheckBox Name="Pin" Content="Καρφίτσωμα" Margin="0,0,20,0"/>
+                  <CheckBox Name="Done" Content="Ολοκληρώθηκε" Margin="0,0,6,0"/>
+                </StackPanel>
+              </DockPanel>
+            </Border>
             <TextBlock Grid.Row="5" Name="EditError" Foreground="#FFA095" TextWrapping="Wrap" Margin="0,12,0,0" MaxHeight="48" Visibility="Collapsed"/>
-            <DockPanel Grid.Row="6" Margin="0,26,0,0">
+            <DockPanel Grid.Row="6" Margin="0,16,0,0">
               <Button Name="Delete" Foreground="#FF9DAB" Padding="6,0"/>
               <Button Name="Save" DockPanel.Dock="Right" Style="{StaticResource cta}" Padding="20,0" ToolTip="Αποθήκευση (Ctrl+Enter)" Content="Αποθήκευση"/>
-              <Button Name="Cancel" HorizontalAlignment="Right" Margin="0,0,10,0" Padding="13,0" Content="Ακύρωση"/>
+              <Button Name="Cancel" Background="#252D45" HorizontalAlignment="Right" Margin="0,0,10,0" Padding="13,0" Content="Ακύρωση"/>
             </DockPanel>
           </Grid>
         </Border>

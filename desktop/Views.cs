@@ -95,7 +95,7 @@ sealed partial class Planner {
     }
     void ChangeSidebar(string key,bool show){
         var next=new HashSet<string>(hidden);
-        if(key==null)next.Clear();else if(show)next.Remove(key);else next.Add(key);
+        if(key==null)next.RemoveWhere(k=>k!="calendarFood");else if(show)next.Remove(key);else next.Add(key);
         try{
             Directory.CreateDirectory(dir);
             File.WriteAllLines(SidebarPath(),next.ToArray());
@@ -165,11 +165,17 @@ sealed partial class Planner {
             CalendarView(page);
             page.Children.Add(Txt(day.ToString("dddd d MMMM",Greek),19));
             if(tab==1)Events(page);
-            if(Enabled("food"))Meals(page);
+            if(ShowMeals())Meals(page);
             return;
         }
         header.Children.Add(Txt(tabs[tab],25));
         if(tab==5){
+            var calendar=Box(page);
+            calendar.Children.Add(Txt("Ημερολόγιο",17));
+            var work=new CheckBox{Content="Μόνο δουλειά",IsChecked=hidden.Contains("calendarFood"),Margin=new Thickness(3,8,0,4)};
+            work.Click+=(s,e)=>ChangeSidebar("calendarFood",work.IsChecked!=true);
+            calendar.Children.Add(work);
+            calendar.Children.Add(Txt("Κρύβει γεύματα, γλυκά και βάρος μόνο στο ημερολόγιο αυτού του PC.",13,"#A6B1CF"));
             SidebarOptions(page);
             var box=Box(page);box.Children.Add(Txt("Λογαριασμός · όλες οι συσκευές",16));
             foreach(string k in new[]{"calendar","food","miniCalendar"})
@@ -201,6 +207,7 @@ sealed partial class Planner {
         }
         if(page.Children.Count==1)page.Children.Add(Txt("Δεν υπάρχουν καταχωρήσεις.",14,"#9BA6C3"));
     }
+    bool ShowMeals(){return Enabled("food")&&(tab==2||!hidden.Contains("calendarFood"));}
     void CalendarView(Panel page){
         var box=Box(page);
         string month=Iso(day).Substring(0,7);
@@ -222,7 +229,7 @@ sealed partial class Planner {
             title.HorizontalAlignment=HorizontalAlignment.Center;title.Margin=new Thickness(0);stack.Children.Add(title);
             var dots=new StackPanel{Orientation=Orientation.Horizontal,HorizontalAlignment=HorizontalAlignment.Center,Height=9};stack.Children.Add(dots);
             var hues=list.Select(r=>ColorsHex[r.value.color]).Distinct().Take(3).ToList();
-            if(Enabled("food")){
+            if(ShowMeals()){
                 if(dates.Contains(id))hues.Add("#61D8B6");
                 if(sweets.Contains(id))hues.Add("#FF86B5");
                 if(Lookup("weight:"+id)!=null)hues.Add("#80CFFF");
@@ -242,7 +249,7 @@ sealed partial class Planner {
             }
             if(detail.Children.Count==0)detail.Children.Add(Txt("Δεν υπάρχουν εκκρεμή συμβάντα."));
         };
-        if(Enabled("food")){
+        if(ShowMeals()){
             var hits=sweets.Where(x=>x.StartsWith(month)).OrderBy(x=>x).ToList();
             stats.Children.Add(Act("Ημέρες με γλυκό  "+hits.Count,()=>{
                 detail.Children.Clear();detail.Visibility=Visibility.Visible;
@@ -252,17 +259,52 @@ sealed partial class Planner {
         }
     }
     static string Title(Row r){return String.IsNullOrEmpty(r.value.client)?(r.value.note??"").Split('\n')[0]:r.value.client;}
+    Border BookTag(Note n){
+        string name=BookName(n.bookId??"");
+        int idx;
+        if(!books.TryGetValue(n.bookId??"",out idx))idx=n.color;
+        var hex=ColorsHex[idx];
+        var line=new StackPanel{Orientation=Orientation.Horizontal};
+        var icon=new ContentControl{Content=Icon("books",13),Foreground=Ink(hex),VerticalAlignment=VerticalAlignment.Center};
+        line.Children.Add(icon);
+        line.Children.Add(new TextBlock{Text=name,FontSize=12,FontWeight=FontWeights.SemiBold,Foreground=Ink(hex),
+            Margin=new Thickness(6,0,0,0),MaxWidth=93,TextTrimming=TextTrimming.CharacterEllipsis});
+        return new Border{Child=line,ToolTip=name,CornerRadius=new CornerRadius(10),Padding=new Thickness(9,4,9,4),
+            Background=Ink("#19"+hex.Substring(1)),BorderBrush=Ink("#48"+hex.Substring(1)),BorderThickness=new Thickness(1),
+            HorizontalAlignment=HorizontalAlignment.Right,VerticalAlignment=VerticalAlignment.Center};
+    }
     void Events(Panel page){
-        var box=Box(page);var line=new DockPanel();box.Children.Add(line);Right(line,Act("+ Συμβάν",()=>Edit(null)));line.Children.Add(Txt("Συμβάντα",16));
-        foreach(var r in rows.Where(x=>x.value.date==Iso(day)&&Matches(x.value.client+" "+x.value.note)).OrderBy(x=>x.value.done)){
-            var entry=r;var row=new DockPanel();box.Children.Add(row);
-            var check=Act(entry.value.done?"✓  Έγινε":"Ολοκλήρωση",()=>{});
-            check.Click+=async(s,e)=>await Toggle(entry,false);Right(row,check);
-            var edit=Act("",()=>Edit(entry));edit.Content=Txt(Title(entry),15,ColorsHex[entry.value.color]);
-            edit.Height=Double.NaN;edit.HorizontalContentAlignment=HorizontalAlignment.Left;row.Children.Add(edit);
-            if(entry.value.client!=""&&entry.value.note!="")box.Children.Add(Txt(entry.value.note,13,"#A7B3D1"));
+        var items=rows.Where(x=>x.value.date==Iso(day)&&Matches(x.value.client+" "+x.value.note+" "+BookName(x.value.bookId??"")))
+            .OrderBy(x=>x.value.done).ThenByDescending(x=>x.value.pin).ThenByDescending(x=>x.value.updated).ToList();
+        var line=new DockPanel();page.Children.Add(line);
+        var add=Act("+ Νέο συμβάν",()=>Edit(null));add.Background=Ink("#343D72");Right(line,add);
+        line.Children.Add(Txt("Συμβάντα   ·   "+items.Count,15,"#B1BDDC"));
+        if(items.Count==0)Box(page).Children.Add(Txt("Δεν υπάρχουν συμβάντα για αυτή τη μέρα.",14,"#99A8C6"));
+        foreach(var entry in items){
+            var n=entry.value;
+            var hex=n.done?"#76E3C5":ColorsHex[n.color];
+            var row=new DockPanel();
+            page.Children.Add(new Border{Child=row,Margin=new Thickness(0,5,0,4),Padding=new Thickness(12,9,14,9),
+                BorderBrush=Ink("#42"+hex.Substring(1)),BorderThickness=new Thickness(1),CornerRadius=new CornerRadius(15),
+                Background=new LinearGradientBrush(Ink("#29"+hex.Substring(1)).Color,Ink("#191F33").Color,0)});
+            var check=Act("",()=>{});check.Content=Icon(n.done?"tick":"check",21);check.Foreground=Ink(hex);
+            check.ToolTip=n.done?"Επαναφορά":"Ολοκλήρωση";check.VerticalAlignment=VerticalAlignment.Center;
+            check.Click+=async(s,e)=>await Toggle(entry,false);row.Children.Add(check);
+            var meta=new StackPanel{VerticalAlignment=VerticalAlignment.Center};
+            if(!String.IsNullOrEmpty(n.bookId))meta.Children.Add(BookTag(n));
+            var state=Txt(n.done?"Ολοκληρώθηκε":"Σε εκκρεμότητα",12,hex);state.HorizontalAlignment=HorizontalAlignment.Right;meta.Children.Add(state);
+            Right(row,meta);
+            var edit=Act("",()=>Edit(entry));var body=new StackPanel();
+            var title=Txt((n.pin?"◆  ":"")+Title(entry),16,n.done?"#AAB5D0":"#F5F7FF");
+            if(n.done)title.TextDecorations=TextDecorations.Strikethrough;
+            body.Children.Add(title);
+            string preview=Checklist(entry)?ListText(entry):n.note;
+            if(String.IsNullOrEmpty(n.client))preview=String.Join("\n",preview.Split('\n').Skip(1));
+            if(!String.IsNullOrWhiteSpace(preview)){
+                var desc=Txt(preview,14,"#B9C4DE");desc.MaxHeight=40;desc.TextTrimming=TextTrimming.CharacterEllipsis;body.Children.Add(desc);
+            }
+            edit.Height=Double.NaN;edit.Content=body;edit.HorizontalContentAlignment=HorizontalAlignment.Stretch;row.Children.Add(edit);
         }
-        if(box.Children.Count==1)box.Children.Add(Txt("Δεν υπάρχουν συμβάντα για αυτή τη μέρα.",14,"#99A8C6"));
     }
     static Image Photo(string url){
         var img=new Image{Height=64,Width=80,Margin=new Thickness(0,4,10,4),Stretch=Stretch.Uniform};
