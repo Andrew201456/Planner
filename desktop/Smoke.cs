@@ -55,7 +55,11 @@ sealed partial class Planner {
         if(!true.Equals(System.Linq.Enumerable.First(Items(updated))["done"])||(string)updated["date"]!="2026-12-17"||
             (string)updated["bookId"]!="personal"||System.Linq.Enumerable.Count(Items(updated))!=3)throw new Exception("Write checklist");
         Action<Button> press=b=>b.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        p.day=DateTime.Today.AddDays(-7);
         p.Edit(null);p.Snap("create",830,560);
+        if(p.eventDate!=DateTime.Today||p.changed)throw new Exception("New note should default to today");
+        press(p.Btn("NoDate"));
+        if(p.eventDate.HasValue)throw new Exception("Remove default date");
         press(p.Btn("PickDate"));press(p.Btn("DateToday"));
         if(p.eventDate!=DateTime.Today)throw new Exception("Today");
         press(p.Btn("PickDate"));press(p.Btn("DateClear"));
@@ -86,6 +90,7 @@ sealed partial class Planner {
         if((decimal)p.BuildRecord()["kg"]!=72.5m)throw new Exception("Weight");
         p.CloseForm();p.OpenForm("sweet",null);if(!Yes(p.BuildRecord(),"ate"))throw new Exception("Sweet");
         p.CloseForm();p.Go(0);p.Edit(cloud);
+        if(p.eventDate!=ParseDate("2026-12-17"))throw new Exception("Existing date changed");
         if(!p.Input("Body").Text.StartsWith("[x] milk"))throw new Exception("Checklist status");
         p.CloseEdit();
         p.hidden.Add("tab0");p.hidden.Add("tab1");p.Go(0);

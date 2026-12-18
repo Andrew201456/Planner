@@ -121,7 +121,8 @@ sealed partial class Planner {
     }
     void SetOptions(Row r){
         Show("EventOptions",r==null||r.source!=null);
-        eventDate=r==null&&tab==1?day:r!=null&&!String.IsNullOrEmpty(r.value.date)?ParseDate(r.value.date):(DateTime?)null;
+        if(r==null)eventDate=tab==1?day:DateTime.Today;
+        else eventDate=String.IsNullOrEmpty(r.value.date)?(DateTime?)null:ParseDate(r.value.date);
         DateCaption();var combo=Get<ComboBox>("Notebook");
         string id=r!=null?r.value.bookId??"":bookFilter??(books.ContainsKey("personal")?"personal":"");
         combo.ItemsSource=null;combo.DisplayMemberPath="Value";combo.SelectedValuePath="Key";
