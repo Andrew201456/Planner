@@ -10,7 +10,7 @@ export const presets = [
   { id: "ideas", name: "Ιδέες", color: "apricot", icon: "ideas", created: 0 }
 ];
 
-export const validKey = key => typeof key === "string" && (key === "pref:visibility" || /^(book|note|food|recipe):[A-Za-z0-9-]{1,70}$/.test(key) || /^(weight|sweet):\d{4}-\d{2}-\d{2}$/.test(key));
+export const validKey = key => typeof key === "string" && (key === "pref:visibility" || key === "pref:palette" || /^(book|note|food|recipe):[A-Za-z0-9-]{1,70}$/.test(key) || /^(weight|sweet):\d{4}-\d{2}-\d{2}$/.test(key));
 export const validVersion = version => typeof version === "string" &&
   /^\d{16}-[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/.test(version);
 
@@ -35,6 +35,8 @@ export function validRecord(key, value) {
   if (value === null) return true;
   const [type, id] = key.split(":");
   if (!value || value.id !== id) return false;
+  if (key === "pref:palette") return Object.keys(value).length === 3 &&
+    ["background","buttons"].every(k => typeof value[k] === "string" && /^#[0-9a-f]{6}$/i.test(value[k]));
   if (type === "pref") return key === "pref:visibility" && Object.keys(value).length === 4 && ["calendar","food","miniCalendar"].every(k => typeof value[k] === "boolean");
   if (type === "sweet") return Object.keys(value).every(k=>["id","ate","updated","description"].includes(k)) && typeof value.ate === "boolean" &&
     (value.description === undefined || (typeof value.description === "string" && value.description.length <= 300 && (value.ate || value.description === ""))) &&

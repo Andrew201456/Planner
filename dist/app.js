@@ -35,6 +35,57 @@ async function startPlanner() {
   const username = accountName?.(session) || "markarv";
   const defaultVisibility = () => ({id:"visibility", calendar:true, food:true, miniCalendar:true});
   let visibility = defaultVisibility(), preferenceBusy = false;
+  const paletteDialog = $("palette-dialog");
+  const defaults = {id:"palette", background:"#002230", buttons:"#be132d"};
+  let palette = defaults, paletteVersion;
+  function foreground(hex) {
+    const [r,g,b] = hex.slice(1).match(/../g).map(pair => {
+      const c = parseInt(pair,16)/255;
+      return c <= .04045 ? c/12.92 : ((c+.055)/1.055)**2.4;
+    });
+    return .2126*r + .7152*g + .0722*b > .179 ? "#000000" : "#ffffff";
+  }
+  function paint({background,buttons}) {
+    const style = document.documentElement.style;
+    style.setProperty("--canvas",background);
+    style.setProperty("--canvas-ink",foreground(background));
+    style.setProperty("--buttons",buttons);
+    style.setProperty("--button-ink",foreground(buttons));
+    document.querySelector('meta[name="theme-color"]').content = background;
+  }
+  function preview(value) {
+    for (const field of ["background","buttons"]) {
+      $(field+"-code").textContent = $("palette-"+field).value = value[field];
+    }
+    paint(value);
+  }
+  const selection = () => ({id:"palette",background:$("palette-background").value,buttons:$("palette-buttons").value});
+  $("palette-open").onclick = () => {
+    paletteVersion = versions.get("pref:palette") ?? null;
+    $("palette-error").hidden = true;
+    preview(palette);
+    paletteDialog.showModal();
+  };
+  $("palette-form").oninput = () => preview(selection());
+  $("palette-reset").onclick = () => preview(defaults);
+  $("palette-cancel").onclick = () => paletteDialog.close();
+  paletteDialog.onclose = () => paint(palette);
+  paletteDialog.oncancel = event => { if ($("palette-save").disabled) event.preventDefault(); };
+  $("palette-form").onsubmit = async event => {
+    event.preventDefault();
+    if ($("palette-save").disabled) return;
+    const value = selection();
+    const controls = Array.from(event.currentTarget.elements);
+    controls.forEach(el => el.disabled = true);
+    try {
+      await write("pref","palette",value,paletteVersion);
+      paletteDialog.close();
+      say("Τα χρώματα αποθηκεύτηκαν στη συσκευή ✓");
+    } catch (error) {
+      $("palette-error").textContent = error.message;
+      $("palette-error").hidden = false;
+    } finally { controls.forEach(el => el.disabled = false); }
+  };
   const unfiled = { id: "", name: "Χωρίς τετράδιο", color: "sky", icon: "pages" };
   const presetOrder = new Map(presets.map((book, index) => [book.id, index]));
   const presetIcons = new Map(presets.map(book => [book.id, book.icon]));
@@ -92,13 +143,14 @@ async function startPlanner() {
     ];
     if (ticket !== reading) return;
     const loadedBooks = [], loadedNotes = [], loadedFoods = [], loadedWeights = [], loadedRecipes = [], loadedSweets = new Map(), nextVersions = new Map();
-    let nextVisibility = defaultVisibility();
+    let nextVisibility = defaultVisibility(), nextPalette = defaults;
     for (const { key, value, version } of entries) {
       // Retain weight tombstone versions so a deleted day can be entered again.
       if (key.startsWith("weight:") || key.startsWith("sweet:")) nextVersions.set(key,version);
       if (!value) continue;
       nextVersions.set(key, version);
-      if (key === "pref:visibility") nextVisibility = {...defaultVisibility(),...value};
+      if (key === "pref:palette") nextPalette = value;
+      else if (key === "pref:visibility") nextVisibility = {...defaultVisibility(),...value};
       else if (key.startsWith("note:")) loadedNotes.push(value);
       else if (key.startsWith("food:")) loadedFoods.push(value);
       else if (key.startsWith("recipe:")) loadedRecipes.push(value);
@@ -114,6 +166,8 @@ async function startPlanner() {
     weights = loadedWeights.sort((a,b)=>a.date.localeCompare(b.date));
     recipes = loadedRecipes.sort((a,b)=>b.updated-a.updated||a.id.localeCompare(b.id));
     sweets = loadedSweets;
+    palette = nextPalette;
+    if (!paletteDialog.open) paint(palette);
     visibility = nextVisibility;
     versions = nextVersions;
   }
@@ -132,7 +186,9 @@ async function startPlanner() {
     const key = type + ":" + id;
     if (saved.value || type === "weight" || type === "sweet") versions.set(key, saved.version);
     else versions.delete(key);
-    if (type === "pref") {
+    if (type === "pref" && id === "palette") {
+      palette = saved.value || defaults;
+    } else if (type === "pref") {
       visibility = {...defaultVisibility(),...saved.value};
     } else if (type === "book") {
       books = books.filter(b => b.id !== id);

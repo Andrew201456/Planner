@@ -1,0 +1,70 @@
+:root[data-theme] {
+  --canvas:#002230;
+  --canvas-ink:white;
+  --buttons:#be132d;
+  --button-ink:white;
+  --paper:var(--canvas);
+  --action-bg:var(--buttons);
+  --action-hover:var(--buttons);
+  --action-text:var(--button-ink);
+  --planner-button:var(--buttons);
+  --planner-button-ink:var(--button-ink);
+  --switch-on:var(--buttons);
+  --glass-lens:var(--buttons);
+  --glass-active:var(--button-ink);
+  --glass-idle:var(--ink);
+  --glass-bg:var(--surface);
+  --glass-solid:var(--surface);
+  --glass-border:var(--rule);
+  --glass-lens-border:transparent;
+  --note-edit-bg:var(--buttons);
+  --account-hero:var(--surface);
+  --note-surface:var(--surface);
+}
+:root[data-theme="dark"] {
+  --ink:#f3f8fc;
+  --muted:#b3c9d4;
+  --blue:#c9e8ff;
+  --surface:#103543;
+  --surface-subtle:#092c3a;
+  --hover-surface:#22495b;
+  --rule:#375965;
+  --input-border:#62818e;
+  --overview-bg:var(--surface);
+  --overview-edge:var(--rule);
+  --switch-off:#526a76;
+  --planner-edge:var(--rule);
+  --success-bg:var(--surface);
+}
+:root[data-theme] .app-header {background:var(--canvas)}
+:root[data-theme] :is(.brand,.date-shortcut,.page-head,.page-head h1,.page-head p,main > section > .section-head h2,.home-lower > section > .section-head h2,.calendar-layout > section > .section-head h2,.back-link,.food-layout > .food-panel > .section-head h2) {color:var(--canvas-ink)}
+:root[data-theme] :is(.sheet-actions,.sheet-head,.weight-stats-panel) {background:var(--surface)}
+:root[data-theme] :is(button:not(.open-note),.icon-button,.devices-button,.today-link,.text-action,.note-edit-icon,.meal-add) {
+  background:var(--buttons)!important;
+  color:var(--button-ink)!important;
+  border-color:transparent;
+}
+:root[data-theme] :is(.today-link,.text-action,.delete-button,.weight-stats-toggle) {
+  padding-inline:10px;
+  border-radius:12px;
+}
+.weight-ranges button[aria-pressed=true] {outline:2px solid var(--ink)}
+@media(min-width:731px) {
+  .app-header .main-nav a {color:var(--canvas-ink)}
+  .app-header .main-nav a[aria-current="page"] {background:var(--buttons);color:var(--button-ink);border-radius:12px}
+}
+#palette-dialog {background:var(--surface);color:var(--ink)}
+#palette-dialog::backdrop {background:rgba(0,0,0,.24);backdrop-filter:none}
+#palette-form {
+  display:grid;
+  gap:14px;
+  padding:20px 20px calc(20px + env(safe-area-inset-bottom));
+}
+#palette-form :is(div,label) {display:flex;align-items:center;justify-content:space-between;gap:10px}
+#palette-form label {font-weight:600;cursor:pointer}
+#palette-form output {margin-left:auto;font:14px monospace;color:var(--muted)}
+#palette-form input {width:64px;height:44px;padding:3px;border:1px solid var(--input-border);border-radius:12px;background:var(--surface-subtle);cursor:pointer}
+#palette-form input::-webkit-color-swatch {border:0;border-radius:6px}
+#palette-form button {min-height:44px;border-radius:12px}
+#palette-form div:nth-of-type(2) button {flex:1;font-size:.88rem}
+#palette-save {width:100%}

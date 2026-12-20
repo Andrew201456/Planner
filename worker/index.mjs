@@ -299,8 +299,8 @@ export default {
         const after = url.searchParams.get("after") || "";
         if (after && !validKey(after)) return json({ error: "cursor" }, 400);
         const { results } = await env.DB.prepare(
-          "SELECT record_key, version, data FROM planner_records WHERE planner_id = ? AND record_key > ? AND (? = 1 OR record_key NOT LIKE 'food:%') AND (? = 1 OR record_key NOT LIKE 'pref:%') AND (? = 1 OR record_key NOT LIKE 'weight:%') AND (? = 1 OR record_key NOT LIKE 'sweet:%') AND (? = 1 OR record_key NOT LIKE 'recipe:%') ORDER BY record_key LIMIT 12"
-        ).bind(owner, after, url.searchParams.get("types")==="all"?1:0, url.searchParams.get("prefs")==="1"?1:0, url.searchParams.get("weights")==="1"?1:0, ["1","2"].includes(url.searchParams.get("sweets"))?1:0, url.searchParams.get("recipes")==="1"?1:0).all();
+          "SELECT record_key, version, data FROM planner_records WHERE planner_id = ? AND record_key > ? AND (? = 1 OR record_key NOT LIKE 'food:%') AND (? = 1 OR record_key NOT LIKE 'pref:%') AND (? = 1 OR record_key != 'pref:palette') AND (? = 1 OR record_key NOT LIKE 'weight:%') AND (? = 1 OR record_key NOT LIKE 'sweet:%') AND (? = 1 OR record_key NOT LIKE 'recipe:%') ORDER BY record_key LIMIT 12"
+        ).bind(owner, after, url.searchParams.get("types")==="all"?1:0, url.searchParams.get("prefs")==="1"?1:0, url.searchParams.get("palette")==="1"?1:0, url.searchParams.get("weights")==="1"?1:0, ["1","2"].includes(url.searchParams.get("sweets"))?1:0, url.searchParams.get("recipes")==="1"?1:0).all();
         return json({ records: results.map(row=>sweetClientRecord(unpack(row),url.searchParams.get("sweets"))), next: results.length === 12 ? results.at(-1).record_key : null });
       }
       if (request.method !== "PUT") return json({ error: "method" }, 405);

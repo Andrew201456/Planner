@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content">
-  <meta name="theme-color" content="#f4f4ec">
+  <meta name="theme-color" content="#002230">
   <meta name="description" content="Το προσωπικό σου σημειωματάριο με χρωματιστά τετράδια, λίστες και ημερολόγιο.">
   <title>Planner</title>
   <link rel="icon" href="./icon.svg" type="image/svg+xml">
@@ -12,14 +12,13 @@
   <script>(function(){
   "use strict";
   const key="planner.theme.v1",root=document.documentElement;
-  const media=window.matchMedia("(prefers-color-scheme: dark)");
   let preference=null;
   try{const saved=localStorage.getItem(key);if(saved==="dark"||saved==="light")preference=saved;}catch{}
   function apply(){
-    const dark=(preference|| (media.matches?"dark":"light"))==="dark";
+    const dark=(preference||"dark")==="dark";
     root.dataset.theme=dark?"dark":"light";
     const meta=document.querySelector('meta[name="theme-color"]');
-    if(meta)meta.content=dark?"#081f04":"#f4f4ec";
+    if(meta)meta.content=root.style.getPropertyValue("--canvas") || "#002230";
     for(const button of document.querySelectorAll("[data-theme-toggle]")){
       const label=dark?"Φωτεινή εμφάνιση":"Σκούρα εμφάνιση";
       button.setAttribute("aria-label",label);
@@ -36,8 +35,6 @@
       apply();
     }));
   });
-  if(media.addEventListener)media.addEventListener("change",()=>{if(!preference)apply()});
-  else media.addListener?.(()=>{if(!preference)apply()});
   window.addEventListener("storage",event=>{
     if(event.key===key){preference=["dark","light"].includes(event.newValue)?event.newValue:null;apply();}
   });
@@ -46,6 +43,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans:wght@400..800&amp;display=swap">
   <link rel="stylesheet" href="./style.css">
+  <link rel="stylesheet" href="./palette.css">
   <style>
     .login-screen{min-height:100dvh;display:grid;place-items:center;padding:24px}
     .login-card{width:min(100%,380px);display:grid;gap:17px;padding:32px 26px;background:var(--surface);border:1px solid var(--workspace-border);border-radius:20px;box-shadow:var(--ui-deep-shadow)}
@@ -55,7 +53,7 @@
   <script src="./app.js" defer></script>
 </head>
 <body>
-  <div class="ambient-background" aria-hidden="true"></div>
+
   <section id="login-screen" hidden class="login-screen">
     <form id="login-form" class="login-card">
       <button type="button" class="theme-toggle login-theme" data-theme-toggle aria-label="Σκούρα εμφάνιση" aria-pressed="false" title="Σκούρα εμφάνιση"><svg class="moon-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20.5 14a8.7 8.7 0 0 1-10.5-10.5A8.7 8.7 0 1 0 20.5 14Z"/></svg><svg class="sun-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M19 5l-1.5 1.5m-11 11L5 19"/></svg></button>
@@ -82,12 +80,22 @@
       </nav>
       <a class="date-shortcut" id="today-shortcut" href="#calendar"><svg aria-hidden="true"><use href="./icons.svg#calendar"/></svg><span></span></a>
       <button type="button" class="refresh-button" id="soft-refresh" aria-label="Συγχρονισμός δεδομένων" title="Ανανέωση δεδομένων" disabled><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 7v5h-5M4 17v-5h5"/><path d="M6.1 8a7 7 0 0 1 11.6-2L20 12M4 12l2.3 6A7 7 0 0 0 17.9 16"/></svg></button>
-      <button type="button" class="theme-toggle" data-theme-toggle aria-label="Σκούρα εμφάνιση" aria-pressed="false" title="Σκούρα εμφάνιση"><svg class="moon-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20.5 14a8.7 8.7 0 0 1-10.5-10.5A8.7 8.7 0 1 0 20.5 14Z"/></svg><svg class="sun-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M19 5l-1.5 1.5m-11 11L5 19"/></svg></button>
+      <button type="button" class="theme-toggle" id="palette-open" aria-label="Χρώματα" title="Χρώματα" aria-haspopup="dialog" aria-controls="palette-dialog"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2a10 10 0 0 0 0 20c2 0 2.8-1.6 1.8-3.1S13 15 16 15h2c6 0 5-13-6-13Z"/><g fill="currentColor" stroke="none"><circle cx="7" cy="10" r="1.4"/><circle cx="11" cy="6.8" r="1.4"/><circle cx="16" cy="8" r="1.4"/><circle cx="7.5" cy="15" r="1.4"/></g></svg></button>
       <a href="#account" id="logout" class="devices-button account-open" aria-label="Account" title="Account"><svg aria-hidden="true"><use href="./icons.svg#account"/></svg><span>Account</span></a>
     </div>
   </header>
   <p class="sync-status" id="sync-status" role="status" hidden></p>
   <main id="content" tabindex="-1"></main>
+  <dialog id="palette-dialog" aria-labelledby="palette-title">
+    <form id="palette-form">
+      <div><h2 id="palette-title">Χρώματα</h2><button type="button" class="theme-toggle" data-theme-toggle aria-label="Σκούρα εμφάνιση" aria-pressed="false" title="Σκούρα εμφάνιση"><svg class="moon-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20.5 14a8.7 8.7 0 0 1-10.5-10.5A8.7 8.7 0 1 0 20.5 14Z"/></svg><svg class="sun-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M19 5l-1.5 1.5m-11 11L5 19"/></svg></button></div>
+      <label>Φόντο <output id="background-code"></output><input type="color" id="palette-background" value="#002230"></label>
+      <label>Κουμπιά <output id="buttons-code"></output><input type="color" id="palette-buttons" value="#be132d"></label>
+      <p role="alert" id="palette-error" hidden></p>
+      <div><button type="button" id="palette-reset">Προεπιλογές</button><button type="button" id="palette-cancel">Άκυρο</button></div>
+      <button class="primary" id="palette-save">Αποθήκευση</button>
+    </form>
+  </dialog>
   <noscript>Ενεργοποίησε τη JavaScript για να ανοίξεις το Planner.</noscript>
   <p class="toast" id="toast" role="status" hidden></p>
 
