@@ -17,7 +17,6 @@
   --glass-solid:var(--surface);
   --glass-border:var(--rule);
   --glass-lens-border:transparent;
-  --note-edit-bg:var(--buttons);
   --account-hero:var(--surface);
   --note-surface:var(--surface);
 }
@@ -37,21 +36,37 @@
   --success-bg:var(--surface);
 }
 :root[data-theme] .app-header {background:var(--canvas)}
-:root[data-theme] :is(.brand,.date-shortcut,.page-head,.page-head h1,.page-head p,main > section > .section-head h2,.home-lower > section > .section-head h2,.calendar-layout > section > .section-head h2,.back-link,.food-layout > .food-panel > .section-head h2) {color:var(--canvas-ink)}
+:root[data-theme] :is(.brand,.date-shortcut,.page-head,.page-head h1,.page-head p,.back-link,
+  main > section > .section-head h2,.home-lower .section-head h2,
+  .calendar-layout > section > .section-head h2,.food-panel > .section-head h2) {color:var(--canvas-ink)}
 :root[data-theme] :is(.sheet-actions,.sheet-head,.weight-stats-panel) {background:var(--surface)}
 :root[data-theme] :is(button:not(.open-note),.icon-button,.devices-button,.today-link,.text-action,.note-edit-icon,.meal-add) {
   background:var(--buttons)!important;
   color:var(--button-ink)!important;
-  border-color:transparent;
+  border-color:color-mix(in srgb,var(--button-ink) 24%,transparent);
 }
+/* Labels, subtitles and icons must follow the actual control beneath them. */
+:root[data-theme] :is(button:not(.open-note),.icon-button,.devices-button,.today-link,.text-action,.note-edit-icon,.meal-add)
+  :is(span,small,strong,svg) {color:inherit}
+:root[data-theme] .meal-entry-button .meal-entry-edit {opacity:1}
+.account-switch:checked::after {background:var(--button-ink)}
+.weight-stats-toggle {padding-block:8px}
+.weight-chart text {stroke:none;fill:var(--ink);font-weight:550}
+.weight-history > div {gap:5px}
+.weight-history button {padding-inline:10px;border-radius:10px}
 :root[data-theme] :is(.today-link,.text-action,.delete-button,.weight-stats-toggle) {
   padding-inline:10px;
   border-radius:12px;
 }
 .weight-ranges button[aria-pressed=true] {outline:2px solid var(--ink)}
+@media(min-width:731px) and (max-width:1050px) {
+  :root[data-theme] .app-header .main-nav.glass-nav a {color:var(--canvas-ink)}
+}
+@media(min-width:1051px) {
+  :root[data-theme] .app-header .main-nav.glass-nav a {color:var(--ink)}
+}
 @media(min-width:731px) {
-  .app-header .main-nav a {color:var(--canvas-ink)}
-  .app-header .main-nav a[aria-current="page"] {background:var(--buttons);color:var(--button-ink);border-radius:12px}
+  :root[data-theme] .app-header .main-nav.glass-nav a[aria-current="page"] {background:var(--buttons);color:var(--button-ink);border-radius:12px}
 }
 #palette-dialog {background:var(--surface);color:var(--ink)}
 #palette-dialog::backdrop {background:rgba(0,0,0,.24);backdrop-filter:none}
