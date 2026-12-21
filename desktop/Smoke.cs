@@ -100,6 +100,16 @@ sealed partial class Planner {
         }
         if(p.eventDate!=leap||!p.changed)throw new Exception("Leap day");
         p.SetEventDate(DateTime.Today.AddDays(2));
+        press(p.Btn("PickTime"));
+        p.Get<System.Windows.Controls.ListBox>("ClockHour").SelectedIndex=23;
+        p.Get<System.Windows.Controls.ListBox>("ClockMinute").SelectedIndex=59;
+        press(p.Btn("ClockApply"));
+        if(p.Input("EventTime").Text!="23:59"||p.Visible("ClockLayer"))throw new Exception("Clock apply");
+        press(p.Btn("PickTime"));
+        if(p.Get<System.Windows.Controls.ListBox>("ClockMinute").SelectedIndex!=59)throw new Exception("Clock reopen");
+        p.Get<System.Windows.Controls.ListBox>("ClockHour").SelectedIndex=0;
+        press(p.Btn("ClockCancel"));
+        if(p.Input("EventTime").Text!="23:59")throw new Exception("Clock cancel");
         p.Input("EventTime").Text="0015";p.Get<CheckBox>("Remind").IsChecked=true;p.PreviewAlarm();
         var timed=new Note{date=Iso(p.eventDate.Value),client="Timed",note="Test"};
         if(!p.ReadSchedule(timed)||timed.eventTime!="00:15"||!timed.remind)throw new Exception("Time editor");

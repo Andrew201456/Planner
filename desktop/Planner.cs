@@ -20,7 +20,7 @@ using Microsoft.Win32;
 using System.Web.Script.Serialization;
 using System.Collections.Generic;
 using System.Threading.Tasks;
-[assembly:System.Reflection.AssemblyVersion("1.5.0.0")]
+[assembly:System.Reflection.AssemblyVersion("1.5.1.0")]
 class Note {
  public string client,note,date,bookId;public bool[] checks;
  public bool done,pin,remind;
@@ -152,6 +152,7 @@ sealed partial class Planner {
             if(e.Cancel||quit||!loaded||!rows.Any(r=>FutureAlarm(r.value,DateTime.UtcNow)))return;
             if(!EnsureTray())return;
             e.Cancel=true;
+            if(Visible("ClockLayer"))CloseClock();
             if(Visible("DateLayer"))CloseDate();
             if(Visible("Overlay"))CloseEdit();
             if(Visible("Form"))CloseForm();
@@ -159,6 +160,7 @@ sealed partial class Planner {
         };
         window.Closed+=(s,e)=>{timer.Stop();alarmTimer.Stop();DisposeTray();};
         window.PreviewKeyDown+=Keyboard;
+        BindClock();
         Get<ContentControl>("SearchIcon").Content=Icon("search",19);
         Get<ContentControl>("UserIcon").Content=Icon("user",20);
         Get<ContentControl>("KeyIcon").Content=Icon("lock",20);
@@ -216,7 +218,54 @@ sealed partial class Planner {
         window.ContentRendered+=(s,e)=>{if(File.Exists(session))Login(true);else Input("Name").Focus();};
     }
 
+    void BindClock(){
+        var hours=Get<ListBox>("ClockHour");
+        var minutes=Get<ListBox>("ClockMinute");
+        for(int i=0;i<60;i++){
+            string value=i.ToString("00",CultureInfo.InvariantCulture);
+            if(i<24)hours.Items.Add(value);
+            minutes.Items.Add(value);
+        }
+        SelectionChangedEventHandler refresh=(s,e)=>{
+            Label("ClockValue").Text=hours.SelectedItem+":"+minutes.SelectedItem;
+        };
+        hours.SelectionChanged+=refresh;minutes.SelectionChanged+=refresh;
+        Click("PickTime",OpenClock);
+        Input("EventTime").PreviewMouseLeftButtonDown+=(s,e)=>{e.Handled=true;OpenClock();};
+        var layer=Get<Grid>("ClockLayer");
+        layer.MouseLeftButtonDown+=(s,e)=>{if(e.OriginalSource==layer){e.Handled=true;CloseClock();}};
+        Click("ClockCancel",CloseClock);
+        Click("ClockApply",ApplyClock);
+    }
+    void OpenClock(){
+        var hour=Get<ListBox>("ClockHour");
+        var minute=Get<ListBox>("ClockMinute");
+        string time=ClockText(Input("EventTime").Text);
+        if(String.IsNullOrEmpty(time))time=DateTime.Now.ToString("HH:mm",CultureInfo.InvariantCulture);
+        hour.SelectedItem=time.Substring(0,2);
+        minute.SelectedItem=time.Substring(3,2);
+        var layer=Get<Grid>("ClockLayer");
+        Show("ClockLayer",true);Enter(layer);layer.UpdateLayout();
+        hour.ScrollIntoView(hour.SelectedItem);minute.ScrollIntoView(minute.SelectedItem);
+        hour.Focus();
+    }
+    void CloseClock(){
+        Show("ClockLayer",false);
+        Input("EventTime").Focus();Input("EventTime").SelectAll();
+    }
+    void ApplyClock(){
+        var hour=Get<ListBox>("ClockHour");
+        var minute=Get<ListBox>("ClockMinute");
+        if(hour.SelectedIndex<0||minute.SelectedIndex<0)return;
+        Input("EventTime").Text=hour.SelectedItem+":"+minute.SelectedItem;
+        CloseClock();
+    }
     void Keyboard(object sender,KeyEventArgs e){
+        if(Visible("ClockLayer")){
+            if(e.Key==Key.Escape){CloseClock();e.Handled=true;}
+            else if(e.Key==Key.Enter&&!(e.OriginalSource is Button)){ApplyClock();e.Handled=true;}
+            return;
+        }
         if(Visible("DateLayer")){
             if(e.Key==Key.Escape){CloseDate();e.Handled=true;}
             else if(e.Key==Key.PageUp||e.Key==Key.PageDown){MoveMonth(e.Key==Key.PageUp?-1:1);e.Handled=true;}
