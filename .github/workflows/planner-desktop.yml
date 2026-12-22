@@ -2,7 +2,7 @@ name: Planner Desktop
 on:
   push:
     branches: [main]
-    paths: ['desktop/Planner.cs', 'desktop/Planner.xaml', 'desktop/build.ps1', '.github/workflows/planner-desktop.yml']
+    paths: ['desktop/**', '.github/workflows/planner-desktop.yml']
   workflow_dispatch:
 permissions:
   contents: write

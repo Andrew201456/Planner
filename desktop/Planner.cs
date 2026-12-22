@@ -20,7 +20,7 @@ using Microsoft.Win32;
 using System.Web.Script.Serialization;
 using System.Collections.Generic;
 using System.Threading.Tasks;
-[assembly:System.Reflection.AssemblyVersion("2.0.0.0")]
+[assembly:System.Reflection.AssemblyVersion("2.1.0.0")]
 class Note {
  public string client,note,date,bookId;public bool[] checks;
  public bool done,pin,remind;

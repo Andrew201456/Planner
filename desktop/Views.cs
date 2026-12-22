@@ -264,7 +264,11 @@ sealed partial class Planner {
             Right(header,MonthArrow(1));
             Right(header,Act("Σήμερα",()=>SelectDay(DateTime.Today)));
             Right(header,MonthArrow(-1));
-            header.Children.Add(Txt(Greek.TextInfo.ToTitleCase(day.ToString("MMMM yyyy",Greek)),24));
+            string calendarTitle=tab==2?Greek.TextInfo.ToTitleCase(day.ToString("dddd d MMMM yyyy",Greek)):
+                tab==1&&calendarMode==2?Greek.TextInfo.ToTitleCase(day.ToString("dddd d MMMM yyyy",Greek)):
+                tab==1&&calendarMode==1?day.AddDays(-(((int)day.DayOfWeek+6)%7)).ToString("d MMM",Greek)+" – "+day.AddDays(6-(((int)day.DayOfWeek+6)%7)).ToString("d MMM yyyy",Greek):
+                Greek.TextInfo.ToTitleCase(day.ToString("MMMM yyyy",Greek));
+            header.Children.Add(Txt(calendarTitle,24));
             if(tab==1)CalendarTools(page);
             if(tab!=1||calendarMode!=2)CalendarView(page);
             page.Children.Add(Txt(day.ToString("dddd d MMMM",Greek),19));

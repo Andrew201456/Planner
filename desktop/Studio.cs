@@ -303,8 +303,13 @@ sealed partial class Planner {
     }
     FrameworkElement Card(Row row){
         var n=row.value;var tint=Ink(ColorsHex[n.color]);
-        var frame=new Border{Tag=row.key,Margin=new Thickness(6,5,6,5),Height=compact?54:listMode?102:204,
-            BorderBrush=Ink("#323D46"),Background=Ink("#1C242C"),BorderThickness=new Thickness(1),CornerRadius=new CornerRadius(15),AllowDrop=true};
+        var frame=new Border{Tag=row.key,Margin=new Thickness(6,5,6,5),Height=compact?56:listMode?110:214,
+            BorderBrush=Ink("#35434A"),Background=new LinearGradientBrush(
+                (Color)ColorConverter.ConvertFromString("#202A31"),
+                (Color)ColorConverter.ConvertFromString("#192229"),90),
+            BorderThickness=new Thickness(1),CornerRadius=new CornerRadius(17),AllowDrop=true};
+        var shadow=new DropShadowEffect{Color=tint.Color,BlurRadius=18,ShadowDepth=2,Opacity=.075};
+        frame.Effect=shadow;
         var layout=new Grid();frame.Child=layout;
         var open=Act("",()=>Edit(row));open.Height=Double.NaN;open.Margin=new Thickness(0);open.Padding=new Thickness(0);
         open.HorizontalContentAlignment=HorizontalAlignment.Stretch;open.VerticalContentAlignment=VerticalAlignment.Stretch;
@@ -312,15 +317,19 @@ sealed partial class Planner {
         System.Windows.Automation.AutomationProperties.SetName(open,Title(row));layout.Children.Add(open);Draggable(open,row);
         frame.Drop+=(s,e)=>{DropOrder(e.Data.GetData(typeof(Row)) as Row,row);e.Handled=true;};
         var body=new Grid{Height=frame.Height-2};open.Content=body;
-        body.Children.Add(new Border{HorizontalAlignment=HorizontalAlignment.Left,VerticalAlignment=VerticalAlignment.Center,Width=3,Height=compact?23:listMode?49:78,Background=tint,CornerRadius=new CornerRadius(2),Margin=new Thickness(1,0,0,0)});
-        var text=new StackPanel{Margin=listMode?new Thickness(51,0,compact?215:205,0):new Thickness(18,45,14,35),VerticalAlignment=listMode?VerticalAlignment.Center:VerticalAlignment.Top};
-        var title=Txt(String.IsNullOrWhiteSpace(n.client)?"Χωρίς τίτλο":n.client,compact?15:listMode?18:19,n.done?"#A9B6C2":"#F4F7FA");
+        var accent=new Border{HorizontalAlignment=HorizontalAlignment.Left,VerticalAlignment=VerticalAlignment.Stretch,
+            Width=3,Background=new SolidColorBrush(Color.FromArgb(210,tint.Color.R,tint.Color.G,tint.Color.B)),
+            CornerRadius=new CornerRadius(2),Margin=new Thickness(0,compact?15:listMode?29:27,0,compact?15:listMode?29:27)};
+        body.Children.Add(accent);
+        var text=new StackPanel{Margin=listMode?new Thickness(51,0,compact?215:205,0):new Thickness(18,compact?0:48,14,compact?0:39),
+            VerticalAlignment=listMode||compact?VerticalAlignment.Center:VerticalAlignment.Top};
+        var title=Txt(String.IsNullOrWhiteSpace(n.client)?"Χωρίς τίτλο":n.client,compact?15:listMode?18:20,n.done?"#A9B6C2":"#F5F7F8");
         title.FontWeight=FontWeights.SemiBold;title.TextWrapping=TextWrapping.NoWrap;title.TextTrimming=TextTrimming.CharacterEllipsis;
         if(n.done)title.TextDecorations=TextDecorations.Strikethrough;
         text.Children.Add(title);
         if(!compact){
-            var preview=Txt("",14,"#B2C0CB");preview.LineHeight=21;preview.MaxHeight=listMode?22:64;
-            preview.TextTrimming=TextTrimming.CharacterEllipsis;preview.Margin=new Thickness(2,2,0,0);
+            var preview=Txt("",14,"#B5C1C9");preview.LineHeight=21;preview.MaxHeight=listMode?24:67;
+            preview.TextTrimming=TextTrimming.CharacterEllipsis;preview.Margin=new Thickness(2,4,0,0);
             string raw=Checklist(row)?ListText(row):n.note??"";
             Markup(preview,(listMode?raw.Replace("\n"," "):raw).Substring(0,Math.Min(360,raw.Length)));
             text.Children.Add(preview);
@@ -328,22 +337,23 @@ sealed partial class Planner {
         body.Children.Add(text);
         var meta=new StackPanel{Orientation=Orientation.Horizontal,VerticalAlignment=compact?VerticalAlignment.Center:VerticalAlignment.Bottom,
             HorizontalAlignment=listMode?HorizontalAlignment.Right:HorizontalAlignment.Left,
-            Margin=compact?new Thickness(0,0,104,0):listMode?new Thickness(0,0,14,12):new Thickness(17,0,0,10)};
+            Margin=compact?new Thickness(0,0,104,0):listMode?new Thickness(0,0,14,12):new Thickness(17,0,0,11)};
         var date=NoteDay(n);DateTime start;
         bool late=!n.done&&!String.IsNullOrEmpty(n.date)&&(date<DateTime.Today||StartUtc(n.date,n.eventTime,out start)&&start<DateTime.UtcNow);
         string stamp=(date==DateTime.Today?"Σήμερα":date.ToString("dd MMM",Greek))+(String.IsNullOrEmpty(n.eventTime)?"":"   "+n.eventTime);
-        string hue=late?"#FFAA96":date==DateTime.Today?"#86E0BF":"#ADBDCA";
+        string hue=late?"#FFAA96":date==DateTime.Today?"#86E0BF":"#ADBDC5";
         meta.Children.Add(new ContentControl{Content=Icon(n.remind?"bell":String.IsNullOrEmpty(n.eventTime)?"calendar":"clock",14),Foreground=Ink(hue),VerticalAlignment=VerticalAlignment.Center});
         var when=Txt(stamp,12,hue);when.Margin=new Thickness(6,0,0,0);meta.Children.Add(when);
         meta.ToolTip=date.ToString("D",Greek)+(late?" · Εκπρόθεσμη":"")+(n.remind?" · Υπενθύμιση "+LeadFor(row)+"′ πριν":"");
         body.Children.Add(meta);
         if(!compact&&!String.IsNullOrEmpty(n.bookId)){
             var tag=BookTag(n);tag.VerticalAlignment=VerticalAlignment.Top;tag.HorizontalAlignment=HorizontalAlignment.Left;
-            tag.Margin=listMode?new Thickness(0,12,105,0):new Thickness(14,10,101,0);
+            tag.Margin=listMode?new Thickness(0,12,105,0):new Thickness(14,11,101,0);
             if(listMode){tag.HorizontalAlignment=HorizontalAlignment.Right;tag.MaxWidth=92;}
             body.Children.Add(tag);
         }
-        var actionsBar=new StackPanel{Orientation=Orientation.Horizontal,HorizontalAlignment=HorizontalAlignment.Right,VerticalAlignment=compact?VerticalAlignment.Center:VerticalAlignment.Top,Margin=new Thickness(0,compact?0:7,8,0)};
+        var actionsBar=new StackPanel{Orientation=Orientation.Horizontal,HorizontalAlignment=HorizontalAlignment.Right,
+            VerticalAlignment=compact?VerticalAlignment.Center:VerticalAlignment.Top,Margin=new Thickness(0,compact?0:7,8,0),Opacity=.76};
         var pin=Tool("pin",n.pin?"Ξεκαρφίτσωμα":"Καρφίτσωμα",async()=>await Toggle(row,true));
         pin.Foreground=n.pin?tint:Ink("#94A5B0");
         var edit=Tool("pen","Επεξεργασία",()=>Edit(row));
@@ -361,8 +371,20 @@ sealed partial class Planner {
             check.Content=Icon(n.done?"undo":"check",16);check.Background=Brushes.Transparent;
         };
         layout.Children.Add(check);
-        frame.MouseEnter+=(s,e)=>{frame.BorderBrush=tint;Lift(frame,-2);};
-        frame.MouseLeave+=(s,e)=>{frame.BorderBrush=Ink("#323D46");Lift(frame,0);};
+        frame.MouseEnter+=(s,e)=>{
+            frame.BorderBrush=new SolidColorBrush(Color.FromArgb(125,tint.Color.R,tint.Color.G,tint.Color.B));
+            shadow.BeginAnimation(DropShadowEffect.OpacityProperty,Ease(.075,.20,190));
+            shadow.BeginAnimation(DropShadowEffect.BlurRadiusProperty,Ease(18,23,190));
+            actionsBar.BeginAnimation(UIElement.OpacityProperty,Ease(.76,1,150));
+            Lift(frame,-2);
+        };
+        frame.MouseLeave+=(s,e)=>{
+            frame.BorderBrush=Ink("#35434A");
+            shadow.BeginAnimation(DropShadowEffect.OpacityProperty,Ease(.20,.075,210));
+            shadow.BeginAnimation(DropShadowEffect.BlurRadiusProperty,Ease(23,18,210));
+            actionsBar.BeginAnimation(UIElement.OpacityProperty,Ease(1,.76,160));
+            Lift(frame,0);
+        };
         return frame;
     }
     void FullEditor(){
