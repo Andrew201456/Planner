@@ -32,7 +32,18 @@ sealed partial class Planner {
         p.rows[5].value.bookId="work";p.rows[0].value.bookId="work";
         p.rows[0].value.date=p.rows[5].value.date=Iso(DateTime.Today);
         p.Render();p.Snap("cards");
-        Func<int> visibleCount=()=>p.Get<WrapPanel>("Cards").Children.Count;
+        Func<int> visibleCount=()=>{
+            int count=0;
+            foreach(StackPanel block in p.Get<WrapPanel>("Cards").Children)
+                count+=((WrapPanel)block.Children[1]).Children.Count;
+            return count;
+        };
+        var monday=new DateTime(2026,12,21);
+        if(NoteDateGroup(new Note{date="2026-12-20"},monday)!=1 ||
+           NoteDateGroup(new Note{date="2026-12-14"},monday)!=4 ||
+           NoteDateGroup(new Note{date="2026-12-13"},monday)!=5 ||
+           NoteDateGroup(new Note{date="2026-12-21"},monday.AddDays(2))!=3)
+            throw new Exception("Note week boundaries");
         if(visibleCount()!=5)throw new Exception("Completed in active notes");
         p.SelectSection(2);if(visibleCount()!=1)throw new Exception("Today");
         p.OpenNotebook("work",0);if(visibleCount()!=1)throw new Exception("Notebook");
@@ -57,14 +68,14 @@ sealed partial class Planner {
         p.SelectSection(3);
         if(visibleCount()!=1)throw new Exception("Expected one archived match");
         p.Reset();p.section=1;p.Render();
-        if(p.Get<WrapPanel>("Cards").Children.Count!=2)throw new Exception("Pins failed");
+        if(visibleCount()!=2)throw new Exception("Pins failed");
         p.section=3;p.Render();
-        if(p.Get<WrapPanel>("Cards").Children.Count!=1)throw new Exception("Filter failed");
+        if(visibleCount()!=1)throw new Exception("Filter failed");
         p.Reset();p.filter=2;p.Render();
-        if(p.Get<WrapPanel>("Cards").Children.Count!=1)throw new Exception("Palette failed");
+        if(visibleCount()!=1)throw new Exception("Palette failed");
         var clear=(Button)p.Get<StackPanel>("Palette").Children[5];
         clear.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-        if(p.filter!=-1||p.Get<WrapPanel>("Cards").Children.Count!=5)throw new Exception("Clear failed");
+        if(p.filter!=-1||visibleCount()!=5)throw new Exception("Clear failed");
         var json=new System.Web.Script.Serialization.JavaScriptSerializer();
         var wire=json.Serialize(new {key="note:a",version="v1",value=new {id="a",kind="list",title="",text="",date="2026-12-17",
             bookId="personal",items=new[]{new {label="milk",done=true},new {label="milk",done=false}},updated=1800000000000L}});
