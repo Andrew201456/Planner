@@ -41,14 +41,14 @@ sealed partial class Planner {
         Paths["books"]="M4 4 H8 V20 H4 Z M11 4 V20 M14 5 L18 4 L21 19 L17 20 Z";
         Paths["settings"]="M3 7 H6 M10 7 H21 M3 17 H14 M18 17 H21 M6 7 A2 2 0 1 1 10 7 A2 2 0 1 1 6 7 M14 17 A2 2 0 1 1 18 17 A2 2 0 1 1 14 17";
         Get<ContentControl>("TimeIcon").Content=Icon("clock",16);
-        Input("EventTime").TextChanged+=(s,e)=>{changed=true;PreviewAlarm();};
+        Input("EventTime").TextChanged+=(s,e)=>{changed=true;PreviewAlarm();QueueDraft();};
         Input("EventTime").LostKeyboardFocus+=(s,e)=>{
             string time=ClockText(Input("EventTime").Text);
             if(time!="")Input("EventTime").Text=time;
         };
         Click("ClearTime",()=>{Input("EventTime").Clear();Get<CheckBox>("Remind").IsChecked=false;PreviewAlarm();});
         Get<CheckBox>("Remind").Click+=(s,e)=>{
-            changed=true;PreviewAlarm();
+            changed=true;PreviewAlarm();QueueDraft();
             if(Get<CheckBox>("Remind").IsChecked==true&&ClockText(Input("EventTime").Text)=="")Input("EventTime").Focus();
         };
         Click("Reject",()=>Resolve(false));Click("Accept",()=>Resolve(true));
@@ -64,7 +64,7 @@ sealed partial class Planner {
         layer.MouseLeftButtonDown+=(s,e)=>{if(e.OriginalSource==layer){e.Handled=true;CloseDate();}};
         Click("PickDate",()=>OpenDate(Btn("PickDate"),eventDate,OptionalDate(),SetEventDate));
         Click("NoDate",()=>SetEventDate(null));
-        Get<ComboBox>("Notebook").SelectionChanged+=(s,e)=>changed=true;
+        Get<ComboBox>("Notebook").SelectionChanged+=(s,e)=>{changed=true;QueueDraft();};
         Click("CancelRecord",CancelForm);Click("SubmitRecord",()=>StoreRecord(false));Click("RemoveRecord",()=>StoreRecord(true));
     }
     DateTime? eventDate,selectedDate;
@@ -73,7 +73,7 @@ sealed partial class Planner {
     Action<DateTime?> applyDate;
     bool OptionalDate(){return tab!=1||editing!=null;}
     void SetEventDate(DateTime? value){
-        if(eventDate!=value){eventDate=value;changed=true;DateCaption();}
+        if(eventDate!=value){eventDate=value;changed=true;DateCaption();QueueDraft();}
     }
     void OpenDate(Button anchor,DateTime? value,bool optional,Action<DateTime?> apply){
         dateAnchor=anchor;selectedDate=value;applyDate=apply;
@@ -159,7 +159,7 @@ sealed partial class Planner {
     static void Right(DockPanel p,UIElement b){DockPanel.SetDock(b,Dock.Right);p.Children.Add(b);}
     static StackPanel Box(Panel p){
         var x=new StackPanel();
-        p.Children.Add(new Border{CornerRadius=new CornerRadius(17),Background=new LinearGradientBrush(Ink("#202A45").Color,Ink("#151C30").Color,28),BorderBrush=Ink("#34405F"),
+        p.Children.Add(new Border{CornerRadius=new CornerRadius(17),Background=Ink("#1C242C"),BorderBrush=Ink("#34404B"),
             BorderThickness=new Thickness(1),Padding=new Thickness(15,10,15,12),Margin=new Thickness(0,5,0,6),Child=x});
         return x;
     }
@@ -180,7 +180,7 @@ sealed partial class Planner {
     }
     void ChangeSidebar(string key,bool show){
         var next=new HashSet<string>(hidden);
-        if(key==null)next.RemoveWhere(k=>k!="calendarFood");else if(show)next.Remove(key);else next.Add(key);
+        if(key==null)next.RemoveWhere(k=>k.StartsWith("tab")||k.StartsWith("filter")||k=="colors"||k=="export");else if(show)next.Remove(key);else next.Add(key);
         try{
             Directory.CreateDirectory(dir);
             File.WriteAllLines(SidebarPath(),next.ToArray());
@@ -198,6 +198,9 @@ sealed partial class Planner {
     }
     void SidebarOptions(Panel page){
         var box=Box(page);
+        var motion=new CheckBox{Content="Μείωση κίνησης",IsChecked=reduced,Margin=new Thickness(4,8,0,14)};
+        motion.Click+=(s,e)=>{reduced=motion.IsChecked==true;ApplyMotion();ChangeSidebar("motion",!reduced);};
+        box.Children.Add(motion);
         var line=new DockPanel();box.Children.Add(line);
         Right(line,Act("Εμφάνιση όλων",()=>ChangeSidebar(null,true)));
         line.Children.Add(Txt("Πλαϊνή μπάρα",18));
@@ -221,10 +224,10 @@ sealed partial class Planner {
             int k=i;
             var b=Act("",()=>Go(k));b.Content=Caption(icons[i],tabs[i],17);
             b.HorizontalContentAlignment=HorizontalAlignment.Left;
-            if(tab==i){b.Background=new LinearGradientBrush(Ink("#374E84").Color,Ink("#302C59").Color,0);b.Foreground=Brushes.White;b.BorderBrush=Ink("#455484");}
+            if(tab==i){b.Background=Ink("#203631");b.Foreground=Brushes.White;b.BorderBrush=Ink("#29463F");}
             nav.Children.Add(b);
         }
-        Show("NotesHeader",tab==0);Show("NoteFilters",tab==0);Show("Details",tab!=0);
+        NavigationExtras();Show("NotesHeader",tab==0);Show("NoteFilters",tab==0);Show("Details",tab!=0);
         Btn("Create").Content=Caption(tab==5?"settings":"plus",actions[tab],18);
         Btn("Create").ToolTip=actions[tab]+" (Ctrl+N)";Btn("Create").IsEnabled=loaded;
         Btn("Export").IsEnabled=loaded;Btn("Export").ToolTip="Εξαγωγή σημειώσεων";
@@ -236,10 +239,16 @@ sealed partial class Planner {
         if(tab<2)Edit(null);else OpenForm(new[]{"","","food","recipe","book","pref"}[tab],null);
     }
     Button MonthArrow(int step){
-        var b=Act("",()=>SelectDay(day.AddMonths(step)));
+        int units=tab==1?calendarMode:0;
+        int offset=step*(units==1?7:1);
+        var b=Act("",()=>SelectDay(units==0?day.AddMonths(step):day.AddDays(offset)));
         b.Content=Icon(step<0?"prev":"next",18);b.Width=34;b.Padding=new Thickness(0);
         b.Background=Ink("#252E49");b.ToolTip=step<0?"Προηγούμενος μήνας":"Επόμενος μήνας";
         b.IsEnabled=step<0?day.Year>1||day.Month>1:day.Year<9999||day.Month<12;
+        if(units>0){
+            b.ToolTip=(step<0?"Προηγούμενη ":"Επόμενη ")+(units==1?"εβδομάδα":"ημέρα");
+            b.IsEnabled=step<0?day>=DateTime.MinValue.AddDays(-offset):day<=DateTime.MaxValue.AddDays(-offset);
+        }
         return b;
     }
     void SelectDay(DateTime d){day=d;Render(false);Fade(Get<StackPanel>("Page"));}
@@ -256,9 +265,10 @@ sealed partial class Planner {
             Right(header,Act("Σήμερα",()=>SelectDay(DateTime.Today)));
             Right(header,MonthArrow(-1));
             header.Children.Add(Txt(Greek.TextInfo.ToTitleCase(day.ToString("MMMM yyyy",Greek)),24));
-            CalendarView(page);
+            if(tab==1)CalendarTools(page);
+            if(tab!=1||calendarMode!=2)CalendarView(page);
             page.Children.Add(Txt(day.ToString("dddd d MMMM",Greek),19));
-            if(tab==1)Events(page);
+            if(tab==1){Events(page);Agenda(page);}
             if(ShowMeals())Meals(page);
             return;
         }
@@ -325,11 +335,20 @@ sealed partial class Planner {
         foreach(string name in new[]{"Δε","Τρ","Τε","Πε","Πα","Σα","Κυ"}){
             var t=Txt(name,12,"#A6B1CF");t.HorizontalAlignment=HorizontalAlignment.Center;grid.Children.Add(t);
         }
+        if(tab==1&&calendarMode==1){
+            var monday=day.AddDays(-(((int)day.DayOfWeek+6)%7));
+            for(int j=0;j<7&&monday<=DateTime.MaxValue.AddDays(-j);j++){
+                var d=monday.AddDays(j);
+                CalendarDay(grid,d,rows.Where(r=>r.value.date==Iso(d)&&Matches(Title(r)+" "+r.value.note+" "+BookName(r.value.bookId??""))).ToList());
+            }
+            return;
+        }
         var first=new DateTime(day.Year,day.Month,1);
         for(int i=0;i<((int)first.DayOfWeek+6)%7;i++)grid.Children.Add(new Border());
         for(int i=1;i<=DateTime.DaysInMonth(day.Year,day.Month);i++){
             DateTime d=first.AddDays(i-1);string id=Iso(d);
             var list=events.Where(r=>r.value.date==id).ToList();
+            if(tab==1){CalendarDay(grid,d,list);continue;}
             var b=Act("",()=>SelectDay(d));b.Padding=new Thickness(0);b.Height=39;
             var stack=new StackPanel();b.Content=stack;
             var title=Txt(i+(list.Count>0&&list.All(r=>r.value.done)?" ✓":""),14,d==day?"#FFFFFF":d==DateTime.Today?"#87D9FF":"#DCE2FB");
@@ -395,7 +414,7 @@ sealed partial class Planner {
             var row=new DockPanel();
             (n.done?history:page).Children.Add(new Border{Child=row,Margin=new Thickness(0,5,0,4),Padding=new Thickness(12,9,14,9),
                 BorderBrush=Ink("#42"+hex.Substring(1)),BorderThickness=new Thickness(1),CornerRadius=new CornerRadius(15),
-                Background=new LinearGradientBrush(Ink("#29"+hex.Substring(1)).Color,Ink("#191F33").Color,0)});
+                Background=Ink("#1C242C")});
             var check=Act("",()=>{});check.Content=Icon(n.done?"undo":"check",21);check.Foreground=Ink(hex);
             check.ToolTip=n.done?"Επαναφορά":"Ολοκλήρωση";check.VerticalAlignment=VerticalAlignment.Center;
             check.Click+=async(s,e)=>await Toggle(entry,false);row.Children.Add(check);
@@ -404,9 +423,11 @@ sealed partial class Planner {
                 var when=Txt(n.eventTime,17,"#C5D6FF");when.HorizontalAlignment=HorizontalAlignment.Right;meta.Children.Add(when);
             }
             if(!String.IsNullOrEmpty(n.bookId))meta.Children.Add(BookTag(n));
-            var state=Txt(n.done?"Ολοκληρώθηκε":n.remind?"Υπενθύμιση 30′":"Σε εκκρεμότητα",12,hex);state.HorizontalAlignment=HorizontalAlignment.Right;meta.Children.Add(state);
+            DateTime instant;
+            bool overdue=!n.done&&(day<DateTime.Today||StartUtc(n.date,n.eventTime,out instant)&&instant<DateTime.UtcNow);
+            var state=Txt(n.done?"Ολοκληρώθηκε":overdue?"Εκπρόθεσμο":n.remind?"Υπενθύμιση "+LeadFor(entry)+"′":"Σε εκκρεμότητα",12,overdue?"#FFAA96":hex);state.HorizontalAlignment=HorizontalAlignment.Right;meta.Children.Add(state);
             Right(row,meta);
-            var edit=Act("",()=>Edit(entry));var body=new StackPanel();
+            var edit=Act("",()=>Edit(entry));if(entry.source!=null)Draggable(edit,entry);edit.ToolTip=n.note;var body=new StackPanel();
             var heading=new DockPanel();
             if(n.pin){var pin=Icon("pin",16);pin.Margin=new Thickness(0,0,6,0);heading.Children.Add(pin);}
             var title=Txt(Title(entry),16,n.done?"#AAB5D0":"#F5F7FF");
@@ -502,7 +523,7 @@ sealed partial class Planner {
     void Choice(string key,string label,string[] options,int idx){
         Fields.Children.Add(Txt(label,13,"#ADC0DF"));
         var combo=new ComboBox{ItemsSource=options,SelectedIndex=idx,Height=30,VerticalContentAlignment=VerticalAlignment.Center};
-        combo.SelectionChanged+=(s,e)=>changed=true;fields[key]=combo;Fields.Children.Add(combo);
+        combo.SelectionChanged+=(s,e)=>{changed=true;QueueDraft();};fields[key]=combo;Fields.Children.Add(combo);
     }
     void Flag(string key,string text,bool on){
         var check=new CheckBox{Content=text,IsChecked=on,Margin=new Thickness(2,10,0,10)};

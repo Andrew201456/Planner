@@ -60,6 +60,20 @@ sealed partial class Planner {
         p.SetMode(true);p.Snap("list",830,560);
         if(p.Get<WrapPanel>("Cards").ItemWidth>p.Get<ScrollViewer>("Scroll").ActualWidth)
             throw new Exception("Card outside viewport");
+        p.SetMode(true,true);p.Snap("compact",830,560);
+        if(!p.compact||visibleCount()!=5)throw new Exception("Compact");
+        p.Fold(false);p.Render();p.Snap("rail",830,560);
+        if(!p.folded||!p.Visible("Rail"))throw new Exception("Rail");
+        p.Fold(false);p.SetMode(true);
+        var group=(StackPanel)p.Get<WrapPanel>("Cards").Children[0];
+        var header=(Button)group.Children[0];
+        header.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        if(group.Children[1].Visibility!=Visibility.Collapsed)throw new Exception("Collapse");
+        header.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        p.OpenCommands();p.Input("Query").Text="αποστολη";p.Get<ComboBox>("QueryState").SelectedIndex=1;
+        p.Snap("commands");
+        if(p.Get<ListBox>("MatchesList").Items.Count!=1)throw new Exception("Command search");
+        p.CloseCommands();
         p.Edit(p.rows[0]);p.Get<Grid>("Overlay").BeginAnimation(UIElement.OpacityProperty,null);
         p.Snap("editor");
         p.CloseEdit();
@@ -85,6 +99,11 @@ sealed partial class Planner {
         if(!true.Equals(System.Linq.Enumerable.First(Items(updated))["done"])||(string)updated["date"]!="2026-12-17"||
             (string)updated["bookId"]!="personal"||System.Linq.Enumerable.Count(Items(updated))!=3)throw new Exception("Write checklist");
         Action<Button> press=b=>b.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        p.Edit(null);p.Input("Body").Text="δοκιμή";p.Input("Body").SelectAll();p.Format(0);
+        if(p.Input("Body").Text!="**δοκιμή**")throw new Exception("Bold");
+        p.PreviewBody(true);p.FullEditor();p.Snap("preview",830,560);
+        if(p.Label("Formatted").Text!="δοκιμή")throw new Exception("Preview");
+        p.changed=false;p.CloseEdit();
         p.day=DateTime.Today.AddDays(-7);
         p.Edit(null);p.Snap("create",830,560);
         if(p.eventDate!=DateTime.Today||p.changed)throw new Exception("New note should default to today");
@@ -166,6 +185,11 @@ sealed partial class Planner {
         if(!p.Visible("Confirm"))throw new Exception("No dialog");
         p.Resolve(false);if(p.Input("Subject").Text!="Checkout")throw new Exception("Lost draft");
         p.CloseEdit();p.Resolve(true);if(p.Visible("Overlay"))throw new Exception("Discard");
+        p.calendarMode=1;p.Go(1);p.Snap("week");
+        p.calendarMode=2;p.Render();p.Snap("day");p.calendarMode=0;
+        p.available=true;p.UpdateBadge();p.Snap("update");
+        p.available=false;p.UpdateBadge();
+        reduced=true;p.ApplyMotion();if(Motion)throw new Exception("Reduce motion");
         p.hidden.Add("calendarFood");p.Go(1);
         if(p.ShowMeals())throw new Exception("Calendar privacy");
         p.Snap("workCalendar",830,560);p.Go(2);

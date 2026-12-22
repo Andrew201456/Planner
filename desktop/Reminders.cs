@@ -38,8 +38,8 @@ sealed partial class Planner {
             DateTime start;
             if(!StartUtc(Iso(eventDate.Value),ClockText(text),out start))preview="Βάλε ώρα, π.χ. 14:30";
             else if(start<=DateTime.UtcNow)preview="Η ώρα έχει περάσει";
-            else if(start<=DateTime.UtcNow.AddMinutes(30))preview="Άμεση ειδοποίηση";
-            else preview="Ειδοποίηση  ·  "+start.AddMinutes(-30).ToLocalTime().ToString("dd MMM HH:mm",Greek);
+            else if(start<=DateTime.UtcNow.AddMinutes(SelectedLead()))preview="Άμεση ειδοποίηση";
+            else preview="Ειδοποίηση  ·  "+start.AddMinutes(-SelectedLead()).ToLocalTime().ToString("dd MMM HH:mm",Greek);
         }
         Label("AlarmPreview").Text=preview;
     }
@@ -61,9 +61,9 @@ sealed partial class Planner {
         DateTime start;
         return n.remind&&!n.done&&StartUtc(n.date,n.eventTime,out start)&&start>now;
     }
-    static bool Due(Note n,DateTime now){
+    static bool Due(Note n,DateTime now,int minutes=30){
         DateTime start;
-        return n.remind&&!n.done&&StartUtc(n.date,n.eventTime,out start)&&start>now&&start-now<=TimeSpan.FromMinutes(30);
+        return n.remind&&!n.done&&StartUtc(n.date,n.eventTime,out start)&&start>now&&start-now<=TimeSpan.FromMinutes(minutes);
     }
     void RestorePlanner(){
         window.Show();
@@ -149,7 +149,7 @@ sealed partial class Planner {
     void CheckAlarms(){
         if(!loaded||busy||updating||quit||token=="")return;
         DateTime now=DateTime.UtcNow;
-        var due=rows.Where(r=>Due(r.value,now)&&!sent.Contains(Receipt(r))).OrderBy(r=>r.value.date).ThenBy(r=>r.value.eventTime).ToList();
+        var due=rows.Where(r=>Due(r.value,now,LeadFor(r))&&!sent.Contains(Receipt(r))).OrderBy(r=>r.value.date).ThenBy(r=>r.value.eventTime).ToList();
         if(due.Count==0||!EnsureTray())return;
         var batch=due.Where(r=>Claim(Receipt(r))).ToList();
         if(batch.Count==0)return;
