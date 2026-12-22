@@ -576,13 +576,28 @@ sealed partial class Planner {
         }
         Render();if(Visible("Dashboard"))Transition();
     }
+    static int NoteDateGroup(Note n,DateTime today){
+        DateTime date=String.IsNullOrEmpty(n.date)
+            ?new DateTime(1970,1,1,0,0,0,DateTimeKind.Utc).AddMilliseconds(n.updated).ToLocalTime().Date
+            :ParseDate(n.date).Date;
+        DateTime week=today.AddDays(-((int)today.DayOfWeek+6)%7);
+        if(date==today)return 0;
+        if(date==today.AddDays(-1))return 1;
+        if(date>today)return 2;
+        if(date>=week)return 3;
+        if(date>=week.AddDays(-7))return 4;
+        return 5;
+    }
     void Fit(){
         var panel=Get<WrapPanel>("Cards");
-        // Size from the viewport, never the wrap panel's previous desired width.
         double width=Get<ScrollViewer>("Scroll").ActualWidth-10;
         if(width<100)return;
         int n=listMode?1:Math.Max(1,(int)(width/240));
-        panel.ItemWidth=Math.Floor(width/n);
+        panel.ItemWidth=Math.Floor(width);
+        foreach(var group in panel.Children.OfType<StackPanel>()){
+            var cards=group.Children.OfType<WrapPanel>().FirstOrDefault();
+            if(cards!=null)cards.ItemWidth=Math.Floor(width/n);
+        }
     }
     void Render(bool scrollTop=true){
         if(!Visible("Dashboard")){
@@ -622,7 +637,18 @@ sealed partial class Planner {
             Btn("Start").Content=!loaded?Caption("refresh","Δοκιμή ξανά"):filtered?Caption("close","Καθαρισμός φίλτρων"):
                 section==0?Caption("plus","Νέα σημείωση"):Caption("prev","Ενεργές σημειώσεις");
         }else{
-            foreach(var r in results)panel.Children.Add(Card(r));
+            var labels=new[]{"Σήμερα","Χθες","Προσεχώς","Αυτή την εβδομάδα","Την προηγούμενη εβδομάδα","Παλαιότερες"};
+            foreach(var group in results.GroupBy(r=>NoteDateGroup(r.value,DateTime.Today)).OrderBy(g=>g.Key)){
+                var block=new StackPanel();
+                var heading=Txt(labels[group.Key]+"  ·  "+group.Count(),14,"#A6B1CF");
+                heading.FontWeight=FontWeights.SemiBold;
+                heading.Margin=new Thickness(9,12,9,3);
+                block.Children.Add(heading);
+                var cards=new WrapPanel();
+                foreach(var r in group)cards.Children.Add(Card(r));
+                block.Children.Add(cards);
+                panel.Children.Add(block);
+            }
             Fit();
             if(scrollTop)Get<ScrollViewer>("Scroll").ScrollToTop();
         }
