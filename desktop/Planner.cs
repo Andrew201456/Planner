@@ -20,7 +20,7 @@ using Microsoft.Win32;
 using System.Web.Script.Serialization;
 using System.Collections.Generic;
 using System.Threading.Tasks;
-[assembly:System.Reflection.AssemblyVersion("1.5.1.0")]
+[assembly:System.Reflection.AssemblyVersion("1.5.2.0")]
 class Note {
  public string client,note,date,bookId;public bool[] checks;
  public bool done,pin,remind;
@@ -211,7 +211,10 @@ sealed partial class Planner {
         Get<Grid>("Empty").SizeChanged+=(s,e)=>{
             Get<Viewbox>("Art").Height=Math.Max(75,Math.Min(216,e.NewSize.Height-157));
         };
-        timer.Tick+=async(s,e)=>{await Sync(true);};
+        timer.Tick+=async(s,e)=>{
+            if(loaded&&tab==0&&lastDay!=Iso(DateTime.Today))Render(false);
+            await Sync(true);
+        };
         alarmTimer.Tick+=(s,e)=>CheckAlarms();
         window.Activated+=async(s,e)=>{if(loaded)await Sync(true);};
         SetMode(false);
@@ -637,8 +640,9 @@ sealed partial class Planner {
             Btn("Start").Content=!loaded?Caption("refresh","Δοκιμή ξανά"):filtered?Caption("close","Καθαρισμός φίλτρων"):
                 section==0?Caption("plus","Νέα σημείωση"):Caption("prev","Ενεργές σημειώσεις");
         }else{
+            var groupDay=ParseDate(today);
             var labels=new[]{"Σήμερα","Χθες","Προσεχώς","Αυτή την εβδομάδα","Την προηγούμενη εβδομάδα","Παλαιότερες"};
-            foreach(var group in results.GroupBy(r=>NoteDateGroup(r.value,DateTime.Today)).OrderBy(g=>g.Key)){
+            foreach(var group in results.GroupBy(r=>NoteDateGroup(r.value,groupDay)).OrderBy(g=>g.Key)){
                 var block=new StackPanel();
                 var heading=Txt(labels[group.Key]+"  ·  "+group.Count(),14,"#A6B1CF");
                 heading.FontWeight=FontWeights.SemiBold;
