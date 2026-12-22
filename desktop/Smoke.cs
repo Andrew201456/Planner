@@ -102,7 +102,7 @@ sealed partial class Planner {
         p.Edit(null);p.Input("Body").Text="δοκιμή";p.Input("Body").SelectAll();p.Format(0);
         if(p.Input("Body").Text!="**δοκιμή**")throw new Exception("Bold");
         p.PreviewBody(true);p.FullEditor();p.Snap("preview",830,560);
-        if(p.Label("Formatted").Text!="δοκιμή")throw new Exception("Preview");
+        if(new System.Windows.Documents.TextRange(p.Label("Formatted").ContentStart,p.Label("Formatted").ContentEnd).Text.Trim()!="δοκιμή")throw new Exception("Preview");
         p.changed=false;p.CloseEdit();
         p.day=DateTime.Today.AddDays(-7);
         p.Edit(null);p.Snap("create",830,560);
