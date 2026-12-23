@@ -169,7 +169,7 @@
         <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition/></Grid.ColumnDefinitions>
         <Border Name="Side" Width="244" ClipToBounds="True" Background="#EF101418" BorderBrush="#2A3139" BorderThickness="0,0,1,0">
           <Grid><StackPanel Name="Rail" Width="60" HorizontalAlignment="Left" Visibility="Collapsed" WindowChrome.IsHitTestVisibleInChrome="True"/>
-          <Grid Name="Wide" Width="212" HorizontalAlignment="Left" Margin="16,0">
+          <Grid Name="Wide" Margin="16,0">
             <Grid.RowDefinitions>
               <RowDefinition Height="80"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/>
             </Grid.RowDefinitions>
@@ -181,9 +181,9 @@
               <TextBlock Text="Planner" FontSize="23" FontWeight="Bold" VerticalAlignment="Center" Margin="11,0,0,2"/>
             </StackPanel>
             <Button Name="Fold" WindowChrome.IsHitTestVisibleInChrome="True" HorizontalAlignment="Right" ToolTip="Σύμπτυξη πλαϊνής μπάρας" Width="33" Padding="0"/>
-            <Button Name="Create" Grid.Row="1" Style="{StaticResource cta}" Margin="3,0,3,0"><Button.Effect><DropShadowEffect Color="#35BC9B" Opacity=".18" BlurRadius="16" ShadowDepth="2"/></Button.Effect></Button>
-            <ScrollViewer Grid.Row="2" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Margin="-3,10,-10,0">
-            <StackPanel Margin="3,0,0,0">
+            <Button Name="Create" Grid.Row="1" Style="{StaticResource cta}"><Button.Effect><DropShadowEffect Color="#35BC9B" Opacity=".18" BlurRadius="16" ShadowDepth="2"/></Button.Effect></Button>
+            <ScrollViewer Name="SideScroll" Grid.Row="2" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" HorizontalContentAlignment="Stretch" Padding="0" BorderThickness="0" Margin="0,10,0,6">
+            <StackPanel>
               <TextBlock Style="{StaticResource caption}" Text="ΧΩΡΟΣ ΕΡΓΑΣΙΑΣ" Margin="12,9,0,5"/>
               <Grid><StackPanel Name="Tabs"/><Border Name="Marker" HorizontalAlignment="Left" VerticalAlignment="Top" Height="18" Width="3" Background="#74E1BF" CornerRadius="2" IsHitTestVisible="False"/></Grid>
               <StackPanel Name="NoteFilters">
@@ -200,7 +200,7 @@
             <StackPanel Grid.Row="3">
               <Button Name="Export" HorizontalContentAlignment="Stretch" Padding="12,0" Height="37"/>
               <Button Name="Updates" HorizontalContentAlignment="Center" FontSize="12" BorderBrush="#39415A" Padding="3,0" Height="34"/>
-              <TextBlock Name="VersionStatus" FontSize="11" Foreground="#7FE3BF" Margin="4,7,0,0" TextWrapping="Wrap"/>
+              <TextBlock Name="VersionStatus" FontSize="11" Foreground="#7FE3BF" Margin="0,7,0,0" TextAlignment="Center" TextWrapping="Wrap"/>
               <Border Background="#2A3043" Height="1" Margin="8,10"/>
               <Grid Margin="6,0,4,12">
                 <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>

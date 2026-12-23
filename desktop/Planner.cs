@@ -20,7 +20,7 @@ using Microsoft.Win32;
 using System.Web.Script.Serialization;
 using System.Collections.Generic;
 using System.Threading.Tasks;
-[assembly:System.Reflection.AssemblyVersion("2.1.2.0")]
+[assembly:System.Reflection.AssemblyVersion("2.1.3.0")]
 class Note {
  public string client,note,date,bookId;public bool[] checks;
  public bool done,pin,remind;
@@ -536,11 +536,9 @@ sealed partial class Planner {
             if(hidden.Contains("filter"+i))continue;
             int index=i;
             var line=new DockPanel();
-            var badge=new TextBlock{Text=counts[i].ToString(),FontSize=12,VerticalAlignment=VerticalAlignment.Center,
-                Foreground=Ink(section==i?"#BFCBFF":"#93A0BD")};
-            DockPanel.SetDock(badge,Dock.Right);line.Children.Add(badge);
+            Right(line,SideCount(counts[i],section==i));
             line.Children.Add(Caption(Symbols[i],Sections[i],19));
-            var btn=new Button{Content=line,Height=33,Padding=new Thickness(11,0,13,0),
+            var btn=new Button{Content=line,Height=33,Padding=new Thickness(11,0,10,0),
                 HorizontalContentAlignment=HorizontalAlignment.Stretch,Margin=new Thickness(0,1,0,1)};
             if(section==i){
                 btn.Background=Ink("#243338");btn.Foreground=Ink("#A3E5D2");btn.BorderBrush=Ink("#2A3A40");

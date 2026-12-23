@@ -128,6 +128,15 @@ sealed partial class Planner {
         if(Motion&&persist)side.BeginAnimation(FrameworkElement.WidthProperty,Ease(before,side.Width));
         if(persist)ChangeSidebar("wide",!folded);
     }
+    static Border SideCount(int count,bool selected){
+        return new Border{
+            MinWidth=24,Height=20,Padding=new Thickness(5,0,5,0),CornerRadius=new CornerRadius(7),
+            VerticalAlignment=VerticalAlignment.Center,Background=Ink(selected?"#294B46":"#1E262D"),
+            Child=new TextBlock{Text=count.ToString(),FontSize=12,FontWeight=FontWeights.Normal,
+                HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Center,
+                Foreground=Ink(selected?"#ABEFDA":"#B4C3CF")}
+        };
+    }
     void NavigationExtras(){
         var rail=Get<StackPanel>("Rail");rail.Children.Clear();
         if(folded){
@@ -159,8 +168,9 @@ sealed partial class Planner {
         foreach(var key in books.Keys.OrderBy(BookName)){
             string id=key;
             var b=Act("",()=>OpenNotebook(id,0));var line=new DockPanel();
-            Right(line,Txt(counts[id].Count().ToString(),12,"#99ACB8"));
-            line.Children.Add(new Border{Width=9,Height=12,CornerRadius=new CornerRadius(3),Margin=new Thickness(1,0,12,0),VerticalAlignment=VerticalAlignment.Center,Background=Ink(ColorsHex[books[id]])});
+            b.Margin=new Thickness(0,2,0,2);b.Padding=new Thickness(11,0,10,0);
+            Right(line,SideCount(counts[id].Count(),id==bookFilter));
+            line.Children.Add(new Border{Width=9,Height=12,CornerRadius=new CornerRadius(3),Margin=new Thickness(5,0,12,0),VerticalAlignment=VerticalAlignment.Center,Background=Ink(ColorsHex[books[id]])});
             var name=Txt(BookName(id),13,"#C5D0D9");name.TextWrapping=TextWrapping.NoWrap;name.TextTrimming=TextTrimming.CharacterEllipsis;
             line.Children.Add(name);b.Content=line;b.Height=29;b.ToolTip=name.Text;b.HorizontalContentAlignment=HorizontalAlignment.Stretch;
             if(id==bookFilter)b.Background=Ink("#26363D");links.Children.Add(b);

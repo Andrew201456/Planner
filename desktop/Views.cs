@@ -224,6 +224,7 @@ sealed partial class Planner {
             if(!Available(i))continue;
             int k=i;
             var b=Act("",()=>Go(k));b.Content=Caption(icons[i],tabs[i],17);
+            b.Margin=new Thickness(0,2,0,2);b.Padding=new Thickness(12,0,10,0);
             b.HorizontalContentAlignment=HorizontalAlignment.Left;
             if(tab==i){b.Background=Ink("#203631");b.Foreground=Brushes.White;b.BorderBrush=Ink("#29463F");}
             nav.Children.Add(b);

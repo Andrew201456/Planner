@@ -17,6 +17,35 @@ sealed partial class Planner {
         encoder.Frames.Add(BitmapFrame.Create(bitmap));
         using(var file=File.Create(name+".png"))encoder.Save(file);
     }
+    void CheckSidebar(bool scroll){
+        var wide=Get<Grid>("Wide");
+        var view=Get<ScrollViewer>("SideScroll");
+        if((view.ScrollableHeight>0)!=scroll||view.ScrollableWidth>0||
+            Math.Abs(wide.ActualWidth-(Get<Border>("Side").ActualWidth-33))>.5)
+            throw new Exception("Sidebar viewport "+view.ExtentHeight+" / "+view.ViewportHeight);
+        foreach(string name in new[]{"Create","Updates"}){
+            var button=Btn(name);
+            if(Math.Abs(button.ActualWidth-wide.ActualWidth)>.5)
+                throw new Exception("Clipped sidebar action: "+name);
+        }
+        double counterRight=-1;
+        foreach(string name in new[]{"Tabs","Navigation","BookLinks"}){
+            foreach(UIElement item in Get<StackPanel>(name).Children){
+                var button=item as Button;
+                if(button==null)continue;
+                double x=button.TranslatePoint(new Point(),wide).X;
+                if(Math.Abs(x)>.5||Math.Abs(button.ActualWidth-view.ViewportWidth)>.5)
+                    throw new Exception("Sidebar row outside viewport: "+name);
+                if(name=="Tabs")continue;
+                var badge=(Border)((DockPanel)button.Content).Children[0];
+                double right=badge.TranslatePoint(new Point(badge.ActualWidth,0),button).X;
+                if(right>button.ActualWidth-9||badge.ActualWidth<24||
+                    (counterRight>=0&&Math.Abs(right-counterRight)>.5))
+                    throw new Exception("Sidebar count alignment: "+name);
+                counterRight=right;
+            }
+        }
+    }
     public static void Check(){
         var app=new Application();
         var p=new Planner();
@@ -24,6 +53,11 @@ sealed partial class Planner {
         p.user="demo";p.loaded=true;p.Home();p.timer.Stop();
         p.Get<Grid>("Dashboard").BeginAnimation(UIElement.OpacityProperty,null);
         p.Synced();p.Snap("empty");
+        foreach(string key in new[]{"tab2","tab3","export","colors"})p.hidden.Add(key);
+        p.books["web"]=1;p.books["work"]=2;
+        p.Render();p.Snap("sidebar",1190,790);p.CheckSidebar(false);
+        p.Snap("sidebar-short",830,560);p.CheckSidebar(true);
+        p.hidden.Clear();p.books.Clear();
         string[] names={"Αίτημα υποστήριξης","Επικοινωνία","Αλλαγές στο e-shop","Αποστολή προσφοράς","Απόθεμα","Τιμολόγηση"};
         string[] bodies={"Έλεγχος συγχρονισμού με το ERP και δοκιμαστική παραγγελία.","Τηλέφωνο την Παρασκευή για το νέο κατάστημα.","Νέο banner στην αρχική και αλλαγή της σειράς των προϊόντων.","Να στείλω την προσφορά για την κατασκευή του νέου site.","Έλεγχος αρχείου εισαγωγής και ενημέρωση κωδικών.","Επιβεβαίωση στοιχείων και αποστολή παραστατικού."};
         for(int i=0;i<6;i++)p.rows.Add(new Row{key=i.ToString(),version="v"+i,value=new Note{
