@@ -60,6 +60,20 @@ sealed partial class Planner {
         p.SetMode(true);p.Snap("list",830,560);
         if(p.Get<WrapPanel>("Cards").ItemWidth>p.Get<ScrollViewer>("Scroll").ActualWidth)
             throw new Exception("Card outside viewport");
+        // Match a six-note list in three date sections with notebook tags.
+        var savedRows=p.rows;
+        p.rows=new System.Collections.Generic.List<Row>();
+        for(int i=0;i<6;i++)p.rows.Add(new Row{key="density"+i,value=new Note{
+            date=Iso(DateTime.Today.AddDays(i<4?-1:i==4?-2:-16)),bookId="work",
+            client=names[i],note=bodies[i]+"\r\n"+bodies[i],eventTime="14:30",color=i%5}});
+        p.Render();p.Snap("six-notes",1270,860);
+        var viewport=p.Get<ScrollViewer>("Scroll");
+        if(visibleCount()!=6||viewport.ViewportHeight<=0||viewport.ScrollableHeight>0||
+            viewport.ComputedVerticalScrollBarVisibility==Visibility.Visible)
+            throw new Exception("Six notes should fit without scrolling: "+viewport.ExtentHeight+" / "+viewport.ViewportHeight);
+        p.Snap("short-list",990,560);
+        if(viewport.ScrollableHeight<=0)throw new Exception("Overflow must stay reachable");
+        p.rows=savedRows;
         p.SetMode(true,true);p.Snap("compact",830,560);
         if(!p.compact||visibleCount()!=5)throw new Exception("Compact");
         p.Fold(false);p.Render();p.Snap("rail",830,560);
