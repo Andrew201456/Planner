@@ -99,6 +99,34 @@ sealed partial class Planner {
         if(!true.Equals(System.Linq.Enumerable.First(Items(updated))["done"])||(string)updated["date"]!="2026-12-17"||
             (string)updated["bookId"]!="personal"||System.Linq.Enumerable.Count(Items(updated))!=3)throw new Exception("Write checklist");
         Action<Button> press=b=>b.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        p.rows[2].value.date=p.rows[3].value.date="2026-01-10";
+        p.DropOrder(p.rows[2],p.rows[3]);
+        if(p.manual.IndexOf("3")>=p.manual.IndexOf("2"))throw new Exception("Card reordering");
+        press(p.Btn("Undo"));
+        if(p.manual.Count!=0)throw new Exception("Undo manual order");
+        p.rows[2].value.date=p.rows[3].value.date=null;
+        foreach(string hex in new[]{"#FFFFFF","#000000","#BE132D","#002230","#FFFF00","#ABCDEF"}){
+            p.SavePalette(hex,hex);
+            if(Luminance(ButtonColor(hex))>.184)throw new Exception("Palette contrast");
+        }
+        p.SavePalette(null,null);
+        p.user="smoke-"+Guid.NewGuid().ToString("N");p.token="local-test";
+        Directory.CreateDirectory(dir);
+        try{
+            p.Edit(null);p.Input("Body").Text="[ ] δοκιμή";p.SaveDraft();
+            if(!File.Exists(p.DraftPath(null)))throw new Exception("Draft file");
+            p.changed=false;p.CloseEdit();p.Edit(null);p.Recover();
+            if(p.Input("Body").Text!="[ ] δοκιμή")throw new Exception("Recover local draft");
+            p.PreviewBody(true);
+            var container=p.Label("Formatted").Inlines.FirstInline as System.Windows.Documents.InlineUIContainer;
+            if(container==null)throw new Exception("Checklist preview");
+            var toggle=(CheckBox)container.Child;
+            toggle.IsChecked=true;toggle.RaiseEvent(new RoutedEventArgs(CheckBox.ClickEvent));
+            if(p.Input("Body").Text!="[x] δοκιμή")throw new Exception("Checklist edit");
+            p.changed=false;p.CloseEdit();
+        }finally{
+            File.Delete(p.DraftPath(null));p.token="";p.user="demo";
+        }
         p.Edit(null);p.Input("Body").Text="δοκιμή";p.Input("Body").SelectAll();p.Format(0);
         if(p.Input("Body").Text!="**δοκιμή**")throw new Exception("Bold");
         p.PreviewBody(true);p.FullEditor();p.Snap("preview",830,560);

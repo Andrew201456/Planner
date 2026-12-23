@@ -20,7 +20,7 @@ using Microsoft.Win32;
 using System.Web.Script.Serialization;
 using System.Collections.Generic;
 using System.Threading.Tasks;
-[assembly:System.Reflection.AssemblyVersion("2.1.0.0")]
+[assembly:System.Reflection.AssemblyVersion("2.1.1.0")]
 class Note {
  public string client,note,date,bookId;public bool[] checks;
  public bool done,pin,remind;
@@ -213,7 +213,7 @@ sealed partial class Planner {
             Get<Viewbox>("Art").Height=Math.Max(75,Math.Min(216,e.NewSize.Height-157));
         };
         timer.Tick+=async(s,e)=>{
-            if(loaded&&tab==0&&lastDay!=Iso(DateTime.Today))Render(false);
+            if(loaded&&tab==0&&lastDay!=Iso(DateTime.Today)&&!Visible("Overlay")&&!Visible("Commands"))Render(false);
             await Sync(true);
         };
         alarmTimer.Tick+=(s,e)=>CheckAlarms();
@@ -316,7 +316,7 @@ sealed partial class Planner {
     throw new Exception("Αδυναμία επικοινωνίας με το Planner. "+e.Message);
     }
     }}
-   
+
     void Alert(string name,string text){
         Label(name).Text=text;Show(name,text.Length>0);
     }
@@ -328,7 +328,7 @@ sealed partial class Planner {
         Show("Dashboard",false);Show("SignIn",true);
         Label("Username").Text=Label("Avatar").Text="";
         Input("Name").Clear();Get<PasswordBox>("Pass").Clear();
-        Get<CheckBox>("Remember").IsChecked=false;
+        ApplyPalette(null,null);Get<CheckBox>("Remember").IsChecked=false;
         Reset();Input("Name").Focus();
     }
     async void Login(bool restore){
@@ -444,7 +444,7 @@ sealed partial class Planner {
     DateTime fullRead=DateTime.MinValue;
     DateTime legacyRead=DateTime.MinValue;
     async Task Sync(bool automatic=false){
-        if(token==""||busy||updating||loading||Visible("Commands")||Visible("Confirm")||Visible("Form")||Visible("Overlay"))return;
+        if(token==""||busy||updating||loading||dragged!=null||Visible("Commands")||Visible("Confirm")||Visible("Form")||Visible("Overlay"))return;
         loading=true;Btn("Refresh").IsEnabled=Btn("Logout").IsEnabled=false;
         if(!automatic||!loaded)Status("Συγχρονισμός…","#80ACFF");
         if(!loaded)Render();
@@ -455,7 +455,7 @@ sealed partial class Planner {
             var colors=new Dictionary<string,int>();
             string after="";
             do{
-                var page=await Call<CloudPage>((full?"planner?types=all&prefs=1&weights=1&sweets=2&recipes=1&after=":"planner?after=")+Uri.EscapeDataString(after));
+                var page=await Call<CloudPage>((full?"planner?types=all&prefs=1&palette=1&weights=1&sweets=2&recipes=1&after=":"planner?after=")+Uri.EscapeDataString(after));
                 foreach(var c in page.records){
                     next[c.key]=c;if(c.value==null)continue;
                     if(c.key.StartsWith("book:"))colors[c.key.Substring(5)]=BookColor((string)c.value["color"]);
@@ -478,16 +478,19 @@ sealed partial class Planner {
                 }catch(UnauthorizedAccessException){throw;}
                 catch(Exception){failed=true;result.AddRange(rows.Where(r=>r.source==null));}
             }else result.AddRange(rows.Where(r=>r.source==null));
-            if(Visible("Overlay")||Visible("Form")||Visible("Commands")||Visible("Confirm"))return;
+            if(dragged!=null||Visible("Overlay")||Visible("Form")||Visible("Commands")||Visible("Confirm"))return;
             bool update=next.Count!=all.Count||next.Any(pair=>!all.ContainsKey(pair.Key)||all[pair.Key].version!=pair.Value.version)||!loaded||!result.Select(r=>r.key+":"+r.version+":"+r.value.color)
                 .SequenceEqual(rows.Select(r=>r.key+":"+r.version+":"+r.value.color));
             RestoreSchedules(result);
-            if(full)fullRead=DateTime.UtcNow;all=next;books=colors;rows=result;loaded=true;
+            if(full)fullRead=DateTime.UtcNow;
+            // Keep card handlers bound to the current rows on a no-change poll.
+            if(update){all=next;books=colors;rows=result;}
+            loaded=true;
             if(failed)Status("Δεν ανανεώθηκαν οι παλιές σημειώσεις EXE.","#FFCB79");else Synced();
             if(update||(tab==0&&lastDay!=Iso(DateTime.Today)))Render(false);
             CheckAlarms();
         }catch(UnauthorizedAccessException ex){
-            if(!Visible("Overlay")&&!Visible("Form")){loading=false;Logout();Alert("LoginError",ex.Message);}
+            if(!Visible("Overlay")&&!Visible("Form")&&!Visible("Commands")&&!Visible("Confirm")){loading=false;Logout();Alert("LoginError",ex.Message);}
         }catch(Exception ex){
             Status(ex.Message,"#FF9F9F");
         }finally{
@@ -579,6 +582,7 @@ sealed partial class Planner {
         }
     }
     void SetMode(bool list,bool dense=false){
+        var beforeMove=CardPositions();
         compact=dense;list=list||dense;
         if(loaded&&Visible("Dashboard")){
             if(list)hidden.Add("list");else hidden.Remove("list");
@@ -591,7 +595,7 @@ sealed partial class Planner {
             Btn(key).Background=active?Ink("#29534B"):Brushes.Transparent;
             Btn(key).Foreground=Ink(active?"#A4F2D9":"#98A5BE");
         }
-        Render();if(Visible("Dashboard"))Transition();
+        Render();if(Visible("Dashboard")){Transition();MoveCards(beforeMove);}
     }
     static int NoteDateGroup(Note n,DateTime today){
         DateTime date=NoteDay(n);
@@ -696,7 +700,7 @@ sealed partial class Planner {
     void Ask(string title,string detail,string action,Action yes){
         if(Visible("Confirm"))return;
         confirmed=yes;Label("Question").Text=title;Label("Explain").Text=detail;
-        Btn("Accept").Content=action;Btn("Reject").Content=action=="Διαγραφή"?"Ακύρωση":"Συνέχεια επεξεργασίας";
+        Btn("Accept").Content=action;Btn("Reject").Content=action=="Απόρριψη"?"Συνέχεια επεξεργασίας":"Ακύρωση";
         Get<Grid>("Overlay").IsEnabled=Get<Grid>("Form").IsEnabled=false;
         Show("Confirm",true);Enter(Get<Grid>("Confirm"));Btn("Reject").Focus();
     }
@@ -739,6 +743,7 @@ sealed partial class Planner {
         n.bookId=Get<ComboBox>("Notebook").SelectedValue as string;
         if(tab==1&&n.date==""&&editing==null){Alert("EditError","Επίλεξε ημερομηνία για το συμβάν.");return;}
         if(!ReadSchedule(n))return;
+        SaveDraft();
         await Save(editing,n);
     }
     async Task Toggle(Row row,bool pin,bool reversible=true){
@@ -747,7 +752,7 @@ sealed partial class Planner {
         await Save(row,new Note{client=n.client,note=n.note,color=n.color,pin=pin?!n.pin:n.pin,done=pin?n.done:!n.done});
         var saved=rows.FirstOrDefault(x=>x.key==row.key);
         if(saved==null||saved==row||saved.value.pin!=(pin?!n.pin:n.pin)||saved.value.done!=(pin?n.done:!n.done))return;
-        if(pin)AnimateCard(row.key);
+
         if(reversible)Notify(pin?(n.pin?"Αφαιρέθηκε η καρφίτσα":"Καρφιτσώθηκε"):(n.done?"Επέστρεψε στις ενεργές":"Μεταφέρθηκε στο αρχείο"),async()=>{
             var current=rows.FirstOrDefault(x=>x.key==saved.key&&x.version==saved.version);
             if(current!=null)await Toggle(current,pin,false);else Notify("Η σημείωση άλλαξε. Έλεγξέ την ξανά.");
@@ -779,6 +784,7 @@ sealed partial class Planner {
             if(edit)Alert("EditError",ex.Message);else Message(ex.Message);
             return;
         }finally{busy=false;Get<Grid>("Overlay").IsEnabled=true;}
+        var beforeMove=CardPositions();
         if(edit){ClearDraft();changed=false;CloseEdit();if(value!=null)Notify("Η σημείωση αποθηκεύτηκε");}
         CheckAlarms();
         if(tab==1&&value!=null&&!String.IsNullOrEmpty(value.date))day=ParseDate(value.date);
@@ -786,7 +792,7 @@ sealed partial class Planner {
             collapsed.Remove(NoteDateGroup(value,DateTime.Today));section=value.done?3:0;filter=-1;
             if(bookFilter!=null&&value.bookId!=bookFilter)bookFilter=null;
             Input("Search").Clear();Render();
-        }else Render(false);
+        }else {Render(false);MoveCards(beforeMove);}
         if(tab==0&&value!=null&&(old==null||old.value.done!=value.done)){
             if(value.done||old!=null){
                 Status(value.done?"Μεταφέρθηκε στο Αρχείο":"Επέστρεψε στις ενεργές","#83E7CC");

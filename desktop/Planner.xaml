@@ -164,6 +164,7 @@
           <GradientStop Color="#11151B" Offset="1"/>
         </RadialGradientBrush>
       </Grid.Background>
+      <Border Name="CanvasTint" IsHitTestVisible="False"/>
       <Grid Name="Dashboard" Visibility="Collapsed">
         <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition/></Grid.ColumnDefinitions>
         <Border Name="Side" Width="244" ClipToBounds="True" Background="#EF101418" BorderBrush="#2A3139" BorderThickness="0,0,1,0">
@@ -323,7 +324,7 @@
         <Border Style="{StaticResource pane}" Width="660" Padding="20" MaxHeight="450">
           <DockPanel>
             <StackPanel DockPanel.Dock="Top">
-              <DockPanel><Button Name="Escape" DockPanel.Dock="Right" Content="Esc" ToolTip="Κλείσιμο"/><TextBox Name="Query" FontSize="21" AutomationProperties.Name="Αναζήτηση εντολών και σημειώσεων"/></DockPanel>
+              <DockPanel><Button Name="Escape" DockPanel.Dock="Right" Content="Esc" ToolTip="Κλείσιμο"/><TextBox Name="Query" MaxLength="240" FontSize="21" AutomationProperties.Name="Αναζήτηση εντολών και σημειώσεων"/></DockPanel>
               <TextBlock Text="ΕΝΤΟΛΕΣ ΚΑΙ ΣΗΜΕΙΩΣΕΙΣ    ·    ↑ ↓ επιλογή    ↵ άνοιγμα    Tab φίλτρα" Foreground="#9AB9B7" FontSize="12" Margin="0,6,0,12"/>
               <Grid Margin="0,0,0,10"><Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition/><ColumnDefinition/></Grid.ColumnDefinitions>
                 <ComboBox Name="QueryBook" Height="30" Margin="0,0,6,0" VerticalContentAlignment="Center"/>
@@ -375,8 +376,8 @@
               <Border Name="NoteAccent" HorizontalAlignment="Left" Width="36" Height="36" CornerRadius="11" Background="#B29AFC">
                 <ContentControl Name="NoteGlyph" HorizontalAlignment="Center" VerticalAlignment="Center" Foreground="#151932"/>
               </Border>
-              <TextBlock Name="EditTitle" Margin="48,0,40,0" FontSize="19" VerticalAlignment="Center" Foreground="#F2F4FF" FontWeight="SemiBold"/>
-              <StackPanel HorizontalAlignment="Right" Orientation="Horizontal" Margin="0,0,44,0"><TextBlock Name="DraftState" Foreground="#9DCFC4" FontSize="12" VerticalAlignment="Center"/><Button Name="Recover" Visibility="Collapsed" Content="Ανάκτηση"/><Button Name="Full" Width="34" Padding="0" ToolTip="Πλήρης επεξεργασία (F11)"/></StackPanel>
+              <TextBlock Name="EditTitle" Margin="48,0,344,0" TextTrimming="CharacterEllipsis" FontSize="18" VerticalAlignment="Center" Foreground="#F2F4FF" FontWeight="SemiBold"/>
+              <StackPanel HorizontalAlignment="Right" Orientation="Horizontal" Margin="0,0,44,0"><TextBlock Name="DraftState" MaxWidth="136" TextTrimming="CharacterEllipsis" Foreground="#9DCFC4" FontSize="12" VerticalAlignment="Center"/><Button Name="Recover" Visibility="Collapsed" Content="Ανάκτηση"/><Button Name="Forget" Visibility="Collapsed" Content="×" ToolTip="Απόρριψη αποθηκευμένου πρόχειρου"/><Button Name="Full" Width="34" Padding="0" ToolTip="Πλήρης επεξεργασία (F11)"/></StackPanel>
               <Button Name="CloseEdit" Width="34" Height="32" Padding="0" HorizontalAlignment="Right" ToolTip="Κλείσιμο (Esc)"/>
             </Grid>
             <StackPanel Grid.Row="1">

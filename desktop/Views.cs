@@ -198,6 +198,7 @@ sealed partial class Planner {
     }
     void SidebarOptions(Panel page){
         var box=Box(page);
+        PaletteOptions(page);
         var motion=new CheckBox{Content="Μείωση κίνησης",IsChecked=reduced,Margin=new Thickness(4,8,0,14)};
         motion.Click+=(s,e)=>{reduced=motion.IsChecked==true;ApplyMotion();ChangeSidebar("motion",!reduced);};
         box.Children.Add(motion);
@@ -266,7 +267,7 @@ sealed partial class Planner {
             Right(header,MonthArrow(-1));
             string calendarTitle=tab==2?Greek.TextInfo.ToTitleCase(day.ToString("dddd d MMMM yyyy",Greek)):
                 tab==1&&calendarMode==2?Greek.TextInfo.ToTitleCase(day.ToString("dddd d MMMM yyyy",Greek)):
-                tab==1&&calendarMode==1?day.AddDays(-(((int)day.DayOfWeek+6)%7)).ToString("d MMM",Greek)+" – "+day.AddDays(6-(((int)day.DayOfWeek+6)%7)).ToString("d MMM yyyy",Greek):
+                tab==1&&calendarMode==1?day.AddDays(-(((int)day.DayOfWeek+6)%7)).ToString("d MMM",Greek)+" – "+day.AddDays(Math.Min((DateTime.MaxValue.Date-day).Days,6-(((int)day.DayOfWeek+6)%7))).ToString("d MMM yyyy",Greek):
                 Greek.TextInfo.ToTitleCase(day.ToString("MMMM yyyy",Greek));
             header.Children.Add(Txt(calendarTitle,24));
             if(tab==1)CalendarTools(page);
@@ -343,7 +344,7 @@ sealed partial class Planner {
             var monday=day.AddDays(-(((int)day.DayOfWeek+6)%7));
             for(int j=0;j<7&&monday<=DateTime.MaxValue.AddDays(-j);j++){
                 var d=monday.AddDays(j);
-                CalendarDay(grid,d,rows.Where(r=>r.value.date==Iso(d)&&Matches(Title(r)+" "+r.value.note+" "+BookName(r.value.bookId??""))).ToList());
+                CalendarDay(grid,d,dates,sweets,rows.Where(r=>r.value.date==Iso(d)&&Matches(Title(r)+" "+r.value.note+" "+BookName(r.value.bookId??""))).ToList());
             }
             return;
         }
@@ -352,7 +353,7 @@ sealed partial class Planner {
         for(int i=1;i<=DateTime.DaysInMonth(day.Year,day.Month);i++){
             DateTime d=first.AddDays(i-1);string id=Iso(d);
             var list=events.Where(r=>r.value.date==id).ToList();
-            if(tab==1){CalendarDay(grid,d,list);continue;}
+            if(tab==1){CalendarDay(grid,d,dates,sweets,list);continue;}
             var b=Act("",()=>SelectDay(d));b.Padding=new Thickness(0);b.Height=39;
             var stack=new StackPanel();b.Content=stack;
             var title=Txt(i+(list.Count>0&&list.All(r=>r.value.done)?" ✓":""),14,d==day?"#FFFFFF":d==DateTime.Today?"#87D9FF":"#DCE2FB");
